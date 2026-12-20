@@ -558,4 +558,4 @@ async def error(i, exc):
 studio.register(sys.modules[__name__])
 
 if __name__ == "__main__":
-    client.run(os.environ["DISCORD_TOKEN"])
+    client.run(os.environ["YUKI_TOKEN"])

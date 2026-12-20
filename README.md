@@ -2,6 +2,10 @@
 
 Yuki, Atlas, Nova, Mira, Echo and Sage each have a Discord application, profile, command list and Python process. One Railway service runs the launcher. The bots share the server, deployment and SQLite volume. Credential filtering limits accidental mixing but the shared host and database are not a security boundary. Existing tickets, votes, settings and Atlas drafts stay intact. Updating the service restarts the enabled bots together.
 
+## Railway token names
+
+Set `YUKI_TOKEN` for Yuki on the existing service before deploying this version. The other five bots use `ATLAS_TOKEN`, `NOVA_TOKEN`, `MIRA_TOKEN`, `ECHO_TOKEN` and `SAGE_TOKEN`. Give each app a unique token. Keep the existing volume, DB_PATH, OWNER_ID and GUILD_ID.
+
 ## Add Nova, Mira, Echo and Sage from Android
 
 **Already running Yuki and Atlas?** Keep both tokens and the existing database. Merge this update and use the current Railway service. No second volume, custom domain or new repository is needed. Check that a custom start command, if set, runs `python launch.py`.
@@ -61,7 +65,7 @@ Merge this release, keeping the current Railway service and settings. No new var
 1. Visit https://discord.com/developers/applications and create a new application called Atlas. On Bot set his name and avatar, leave all privileged intents and Requires OAuth2 Code Grant off. Reset and copy only his token into your password manager.
 2. In Installation select Guild Install and Discord Provided Link. Set bot and applications.commands scopes. Give Atlas View Channels, Send Messages, Embed Links and Attach Files. No Administrator, Manage Roles or Manage Channels. Install him into the same server.
 3. Use any channel both you and Atlas can access. To use a private management room, grant only Atlas those four permissions on the specific channel such as bot-controls. No need to grant management voice access. If you customise a management channel, Yuki may flag the existing channel for review on the next setup preview.
-4. In the existing Railway service add ATLAS_TOKEN, leaving DISCORD_TOKEN untouched. Apply and deploy. Use the Dockerfile command or python launch.py if a custom start command overrides it. No extra volume or second Railway service. Look for both bot startup lines, including **Atlas online • Project manager**.
+4. In the existing Railway service add ATLAS_TOKEN, leaving YUKI_TOKEN untouched. Apply and deploy. Use the Dockerfile command or python launch.py if a custom start command overrides it. No extra volume or second Railway service. Look for both bot startup lines, including **Atlas online • Project manager**.
 5. Test /atlas as the configured owner. Submit a test ticket with Yuki and accept it in /queue. Under Atlas run /task with that ID and action show. Download the handoff with /brief. Remove ATLAS_TOKEN and redeploy to go back to Yuki alone.
 
 ### Optional Atlas settings
@@ -70,7 +74,7 @@ No paid AI is required for ranking, status edits or basic task exports. For /pla
 
 ## Server setup on your phone
 
-1. Keep the service, Discord application and SQLite volume. Back up /data first. Keep DISCORD_TOKEN, GUILD_ID, OWNER_ID and DB_PATH=/data/relay.db. OWNER_ID must be the actual Discord server owner's user ID for provisioning. Never paste credentials into Discord or GitHub.
+1. Keep the service, Discord application and SQLite volume. Back up /data first. Keep YUKI_TOKEN, GUILD_ID, OWNER_ID and DB_PATH=/data/relay.db. OWNER_ID must be the actual Discord server owner's user ID for provisioning. Never paste credentials into Discord or GitHub.
 2. Merge this release and check Railway's active deployment for **StudioRelay online • Yuki 3.1**. If auto-deploy is disabled, deploy the latest main commit. No new variables are required for server setup. The migration adds SQLite tables and an index. Old tickets and votes stay in place.
 3. In Discord server settings give Yuki Manage Channels, Manage Roles, View Channels, Send Messages, Embed Links, Read Message History, Attach Files, Connect and Speak. For fresh read-only sections also allow Create Public Threads, Create Private Threads and Send Messages in Threads during setup. No Administrator. Position Yuki above the two alert roles and below privileged staff roles where possible.
 4. Run /setup_server. Check the preview and the members of Founder, Moderator and Alpha Tester before confirming. The two new alert roles should be created by Yuki. Existing alert roles are never adopted by name. Rename a conflicting manual role if needed. Rerun after a partial failure. Review skipped names manually. Existing channels, including insecure ones, are never automatically repaired or moved.

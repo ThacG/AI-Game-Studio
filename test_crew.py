@@ -34,7 +34,7 @@ class Specialists(unittest.IsolatedAsyncioTestCase):
         return crew.Specialist(role, self.db, 8, 9)
 
     def test_tokens_and_disabled(self):
-        env = {"DISCORD_TOKEN": "only-yuki", "DB_PATH": "store", "ATLAS_TOKEN": "atlas"}
+        env = {"YUKI_TOKEN": "only-yuki", "DB_PATH": "store", "ATLAS_TOKEN": "atlas"}
         self.assertEqual(len(list(workers(env))), 2)
         for name in w.TEAM:
             env[name.upper() + "_TOKEN"] = name

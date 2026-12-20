@@ -22,8 +22,8 @@ SHARED = {
 def workers(env):
     common = {k: v for k, v in env.items() if k in SHARED}
     yuki = {k: v for k, v in env.items() if k.startswith(("YUKI_", "AI_"))}
-    token = env["DISCORD_TOKEN"].strip()
-    yield "bot.py", {**common, **yuki, "DISCORD_TOKEN": token}
+    token = env["YUKI_TOKEN"].strip()
+    yield "bot.py", {**common, **yuki, "YUKI_TOKEN": token}
     seen = {token}
     for role in ("atlas", "nova", "mira", "echo", "sage"):
         prefix = role.upper() + "_"

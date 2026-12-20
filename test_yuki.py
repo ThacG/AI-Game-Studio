@@ -215,7 +215,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
 
     async def test_token_isolation(self):
         env = {
-            "DISCORD_TOKEN": "first",
+            "YUKI_TOKEN": " first ",
             "DB_PATH": "/data/relay.db",
             "AI_KEY": "one",
             "ATLAS_AI_KEY": "two",
@@ -225,9 +225,10 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(dict(launch.workers(dict(env, ATLAS_TOKEN="first")))), 1)
         bots = dict(launch.workers(dict(env, ATLAS_TOKEN="second")))
         self.assertEqual(bots["bot.py"]["DB_PATH"], bots["atlas.py"]["DB_PATH"])
+        self.assertEqual(bots["bot.py"]["YUKI_TOKEN"], "first")
         self.assertNotIn("ATLAS_TOKEN", bots["bot.py"])
         self.assertNotIn("ATLAS_AI_KEY", bots["bot.py"])
-        self.assertNotIn("DISCORD_TOKEN", bots["atlas.py"])
+        self.assertNotIn("YUKI_TOKEN", bots["atlas.py"])
         self.assertNotIn("AI_KEY", bots["atlas.py"])
         self.assertEqual(bots["atlas.py"]["ATLAS_TOKEN"], "second")
 
