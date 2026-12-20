@@ -1,11 +1,12 @@
 """Yuki • private ticket reviews and opt-in Discord server provisioning."""
 
 import asyncio
+import sys
+import studio
 import os
 import unicodedata
 from typing import Literal
 
-import aiohttp
 import discord
 from discord import app_commands
 from logic import connect, submit, review
@@ -45,7 +46,7 @@ LAYOUT = {
 }
 HINTS = {
     "welcome": "Welcome aboard! Start with the rules, then introduce yourself in general.",
-    "talk-to-yuki": "Use /yuki to see available commands. Yuki only responds to commands.",
+    "talk-to-yuki": "Use /yuki to see available commands. Please leave out personal information.",
     "bug-reports": "Use /submit_ticket with bug. Include what happened and what you expected.",
     "development-queue": "Use /queue for private ticket reviews.",
 }
@@ -54,14 +55,18 @@ lock = asyncio.Lock()
 
 class Client(discord.Client):
     async def setup_hook(self):
+        studio.start(self)
         await tree.sync(guild=guild)
 
     async def on_ready(self):
-        print("StudioRelay online • Yuki 2", flush=True)
+        print("StudioRelay online • Yuki 3", flush=True)
 
 
 intents = discord.Intents.none()
 intents.guilds = True
+intents.guild_messages = True
+intents.message_content = os.getenv("YUKI_LISTEN") == "1"
+intents.members = os.getenv("YUKI_WELCOME") == "1"
 client = Client(intents=intents, allowed_mentions=discord.AllowedMentions.none())
 tree = app_commands.CommandTree(client)
 
@@ -108,7 +113,17 @@ async def yuki(i: discord.Interaction):
         value="Choose **bug**. Tell me what you did, what happened and what you expected.",
         inline=False,
     )
+    e.add_field(
+        name="❄️ Yuki 3",
+        value="`/ask` Private AI chat · `/forget` Clear memory\n`/my_tickets` Your votes and requests · `/alerts` Notification roles",
+        inline=False,
+    )
     if authorised(i):
+        e.add_field(
+            name="📌 Studio",
+            value="`/onboard` Publish panels · `/status` Check settings\n`/poll` Publish a vote · `/atlas` Rank work\n`/task` Manage a job · `/brief` Export a task",
+            inline=False,
+        )
         e.add_field(
             name="🔑 Owner tools",
             value="`/queue` Review tickets\n`/decide` Decide by ID\n`/plan` Draft a contract\n`/setup_server` Preview server layout",
@@ -178,6 +193,9 @@ class QueueView(discord.ui.View):
         e = ticket_card(num, kind, body, self.state, n)
         if note:
             e.add_field(name="Last action", value=note.strip(), inline=False)
+        similar = studio.related(db, num, kind, body)
+        if similar:
+            e.add_field(name="Similar tickets • check before accepting", value=similar, inline=False)
         e.set_footer(text=f"Ticket {self.offset+1} of {count}  •  Most supported first  •  Private")
         self.prev.disabled, self.next_page.disabled = self.offset == 0, self.offset == count - 1
         if self.state != "pending":
@@ -240,65 +258,65 @@ async def decide(
 async def plan(i: discord.Interaction, brief: app_commands.Range[str, 1, 500]):
     if not authorised(i):
         return await denied(i)
-    url, key, model = [os.getenv(k, "") for k in ("AI_URL", "AI_KEY", "AI_MODEL")]
-    if not (url.startswith("https://") and key and model):
-        return await reply(
-            i,
-            card(
-                "🛠 Planning is offline",
-                "Configure AI_URL, AI_KEY and AI_MODEL on Railway. Ticket reviews still work.",
-                GOLD,
-            ),
-        )
-    await i.response.defer(ephemeral=True)
-    payload = {
-        "model": model,
-        "messages": [
-            {
-                "role": "system",
-                "content": "Design a Roblox co-op elevator contract for 1-6 players. Give objective, twist, solo fallback, counterplay and 3 playtests. Use short bold headings and a numbered test checklist. Under 150 words, no code.",
-            },
-            {"role": "user", "content": brief},
-        ],
-        "max_tokens": 500,
-    }
-    try:
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=40)) as s:
-            async with s.post(
-                url, headers={"Authorization": "Bearer " + key}, json=payload, allow_redirects=False
-            ) as r:
-                r.raise_for_status()
-                msg = (await r.json())["choices"][0]["message"]["content"]
-                if not isinstance(msg, str) or not msg.strip():
-                    raise ValueError
-    except (aiohttp.ClientError, asyncio.TimeoutError, KeyError, IndexError, TypeError, ValueError):
-        return await reply(
-            i, card("Planning unavailable", "Check provider settings, model and quota.", GOLD)
-        )
-    await reply(i, card("📋 Contract draft", msg[:3500]))
+    await i.response.defer(ephemeral=True, thinking=True)
+    msg = await studio.generate(
+        "Design a You Asked For This! co-op Roblox contract. Give objective, twist, counterplay, solo fallback and three tests. No code. Under 150 words.",
+        brief,
+    )
+    await reply(i, card("📋 Contract draft", clean(msg)[:3500]) if msg else studio.offline())
 
 
 def key(name):
     return "".join(c for c in unicodedata.normalize("NFKC", name).casefold() if c.isalnum())
 
 
+VOICE = {
+    COMMUNITY: {"☕ Elevator Lounge": 0, "🛗 Shift 01": 6, "🛗 Shift 02": 6, "🛗 Shift 03": 6},
+    IDEAS: {"💭 Brainstorm Lab": 10},
+    LIVE: {"🧪 Alpha Playtest": 6},
+    PRIVATE: {"🔐 Management Meeting": 0, "📋 Contract Review": 0},
+}
+STAFF = ("Founder", "Moderator")
+TESTERS = (*STAFF, "Alpha Tester")
+ALERTS = ("Game Updates", "Playtest Alerts")
+ROLES.update({"Game Updates": 0x78BBC9, "Playtest Alerts": 0xBB96EF})
+voice_names = {n: limit for group in VOICE.values() for n, limit in group.items()}
+
+
+def audience(title):
+    return STAFF if title == PRIVATE else TESTERS if title == LIVE else ()
+
+
+def match(roles, name):
+    return [r for r in roles if not r.managed and r.name == name]
+
+
 async def inventory(g):
     roles, channels = await g.fetch_roles(), await g.fetch_channels()
-    present = {key(r.name) for r in roles if not r.managed}
-    missing = [r for r in ROLES if key(r) not in present]
+    missing = [r for r in ROLES if not match(roles, r)]
     cats = {key(c.name): c for c in channels if c.type == discord.ChannelType.category}
     used = {key(c.name): c for c in channels if c.type != discord.ChannelType.category}
     jobs, skipped = [], []
     for title, names in LAYOUT.items():
         cat = cats.get(key(title))
         todo = []
-        for name in names.split():
+        for name in [*names.split(), *VOICE.get(title, {})]:
             existing = used.get(key(name))
             if existing is None:
                 todo.append(name)
+            elif name in voice_names:
+                if (
+                    not cat
+                    or existing.category_id != cat.id
+                    or existing.type != discord.ChannelType.voice
+                    or audience(title)
+                    and not safe_voice(g, existing, title, roles)
+                ):
+                    skipped.append(name)
             elif (
                 not cat
                 or existing.category_id != cat.id
+                or existing.type != discord.ChannelType.text
                 or title == PRIVATE
                 and (
                     existing.overwrites_for(g.default_role).view_channel is not False
@@ -312,7 +330,35 @@ async def inventory(g):
                 skipped.append(name)
         if todo:
             jobs.append((title, cat, todo))
-    return missing, jobs, skipped
+    # Bind grants to the exact role IDs in the reviewed preview.
+    grants = {name: tuple(r.id for r in match(roles, name)) for name in TESTERS}
+    return missing, jobs, skipped, grants
+
+
+def safe_voice(g, ch, title, roles):
+    expected = {r.id for r in roles if not r.managed and r.name in audience(title)}
+    everyone = ch.overwrites_for(g.default_role)
+    allowed = {t.id for t, p in ch.overwrites.items() if p.view_channel or p.connect}
+    return (
+        everyone.view_channel is False
+        and everyone.connect is False
+        and allowed == expected
+        and len(expected) == len(audience(title))
+        and all(p.view_channel and p.connect for t, p in ch.overwrites.items() if t.id in expected)
+    )
+
+
+def voice_rules(g, title, roles):
+    restricted = audience(title)
+    result = {
+        g.default_role: discord.PermissionOverwrite(
+            view_channel=not restricted, connect=not restricted, speak=not restricted
+        )
+    }
+    for name in restricted:
+        (role,) = match(roles, name)
+        result[role] = discord.PermissionOverwrite(view_channel=True, connect=True, speak=True)
+    return result
 
 
 def rules(g, title):
@@ -337,13 +383,15 @@ def missing_perms(g, roles, jobs):
     needed = ["manage_roles"] if roles or jobs else []
     if jobs:
         needed += ["manage_channels", "view_channel", "send_messages"]
+    if any(n in voice_names for _, _, names in jobs for n in names):
+        needed += ["connect", "speak"]
     if any(t in (INFO, LIVE) for t, _, _ in jobs):
         needed += ["create_public_threads", "create_private_threads", "send_messages_in_threads"]
     return [p.replace("_", " ").title() for p in needed if not getattr(g.me.guild_permissions, p)]
 
 
 def preview(g, items):
-    roles, jobs, skipped = items
+    roles, jobs, skipped, grants = items
     count = sum(len(names) for _, _, names in jobs)
     e = card(
         "🛗 Server setup  ·  Preview",
@@ -352,19 +400,26 @@ def preview(g, items):
     )
     for title, _, names in jobs:
         e.add_field(name=title, value="  ·  ".join(n.split("・")[-1] for n in names), inline=False)
+    e.add_field(
+        name="🔊 Voice access",
+        value="Public rooms include 3 six-player shifts. Management calls allow Founder and Moderator. Alpha Playtest also allows Alpha Tester. Server owners and admins always have access. Check existing members of these roles before confirming.",
+        inline=False,
+    )
     if roles:
         e.add_field(
-            name="Colour roles only",
-            value=" · ".join(roles) + "\nNo permissions added or roles assigned.",
+            name="Roles to create",
+            value=" · ".join(roles) + "\nNo server-wide permissions or automatic assignments.",
             inline=False,
         )
     if skipped:
         e.add_field(
             name="⚠ Check existing matches manually",
-            value=", ".join(skipped) + "\nVisibility and location unchanged.",
+            value=", ".join(skipped)[:1000] + "\nVisibility and location unchanged.",
             inline=False,
         )
     needed = missing_perms(g, roles, jobs)
+    if any(len(ids) > 1 for ids in grants.values()):
+        needed.append("Resolve duplicate Founder, Moderator or Alpha Tester roles")
     if needed:
         e.add_field(
             name="Grant Yuki these server permissions, then retry",
@@ -383,20 +438,37 @@ def preview(g, items):
 
 
 async def create_missing(g, items):
-    roles, jobs, _ = items
+    roles, jobs, _, grants = items
+    current = list(await g.fetch_roles())
+    if any(
+        tuple(r.id for r in match(current, name)) != ids or len(ids) > 1 for name, ids in grants.items()
+    ):
+        raise ValueError("Staff roles changed")
     reason = "Yuki setup confirmed by server owner"
     for name in roles:
-        await g.create_role(
+        created = await g.create_role(
             name=name,
             permissions=discord.Permissions.none(),
             colour=discord.Colour(ROLES[name]),
             reason=reason,
         )
+        current.append(created)
+        if name in ALERTS:
+            studio.save(db, "role:" + name, created.id)
     for title, cat, names in jobs:
         perms = rules(g, title)
         if cat is None:
             cat = await g.create_category(title, overwrites=perms, reason=reason)
         for name in names:
+            if name in voice_names:
+                await g.create_voice_channel(
+                    name,
+                    category=cat,
+                    user_limit=voice_names[name],
+                    overwrites=voice_rules(g, title, current),
+                    reason=reason,
+                )
+                continue
             slug = name.split("・")[-1]
             topic = HINTS.get(slug)
             if not topic and title == IDEAS:
@@ -441,15 +513,17 @@ class Setup(discord.ui.View):
                     )
                 else:
                     await create_missing(i.guild, items)
-                    roles, jobs, skipped = items
+                    roles, jobs, skipped, grants = items
                     e = card(
                         "✅ Server setup complete",
                         f"Created **{len(roles)} roles** and **{sum(len(names) for _,_,names in jobs)} channels**.\n"
-                        "Review Management visibility, then remove Manage Roles and Manage Channels from Yuki. Try `/yuki`.",
+                        "Review private rooms. Run `/onboard` next. Keep Manage Roles for alert buttons.",
                         GREEN,
                     )
                     if skipped:
-                        e.add_field(name="Review existing matches", value=", ".join(skipped))
+                        e.add_field(name="Review existing matches", value=", ".join(skipped)[:1000])
+            except ValueError:
+                e = card("Roles changed", "Run /setup_server again to refresh the preview.", GOLD)
             except discord.HTTPException as exc:
                 e = card(
                     "Setup paused",
@@ -493,6 +567,8 @@ async def error(i, exc):
     print("Command error", type(getattr(exc, "original", exc)).__name__, flush=True)
     await reply(i, card("Command unavailable", "Check permissions and Railway logs, then retry.", RED))
 
+
+studio.register(sys.modules[__name__])
 
 if __name__ == "__main__":
     client.run(os.environ["DISCORD_TOKEN"])

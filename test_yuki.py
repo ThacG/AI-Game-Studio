@@ -37,6 +37,19 @@ class Server:
 
     async def create_role(self, **kwargs):
         self.roles.append(Entity(**kwargs))
+        return self.roles[-1]
+
+    async def create_voice_channel(self, name, category, **kwargs):
+        self.channels.append(
+            Entity(
+                name,
+                type=discord.ChannelType.voice,
+                category=category,
+                category_id=category.id,
+                **kwargs
+            )
+        )
+        return self.channels[-1]
 
     async def create_category(self, name, **kwargs):
         obj = Entity(name, type=discord.ChannelType.category, **kwargs)
@@ -45,11 +58,25 @@ class Server:
 
     async def create_text_channel(self, name, category, **kwargs):
         self.channels.append(
-            Entity(name, type=discord.ChannelType.text, category=category, category_id=category.id, **kwargs)
+            Entity(
+                name,
+                type=discord.ChannelType.text,
+                category=category,
+                category_id=category.id,
+                **kwargs
+            )
         )
 
 
 class Tests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.db = b.connect(":memory:")
+        b.studio.migrate(self.db)
+        swap = patch.object(b, "db", self.db)
+        swap.start()
+        self.addCleanup(swap.stop)
+        self.addCleanup(self.db.close)
+
     async def test_setup(self):
         s = Server()
         items = await b.inventory(s)
@@ -58,17 +85,39 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         self.assertLess(len(e), 6000)
         self.assertFalse(s.channels)
         await b.create_missing(s, items)
-        self.assertEqual(len(s.roles), 8)
+        self.assertEqual(len(s.roles), 10)
         self.assertTrue(all(r.permissions.value == 0 for r in s.roles))
-        self.assertEqual(len(s.channels), 38)
-        self.assertEqual(len({b.key(c.name) for c in s.channels}), 38)
+        self.assertEqual(len(s.channels), 46)
+        self.assertEqual(len({b.key(c.name) for c in s.channels}), 46)
         for ch in s.channels:
             cat = getattr(ch, "category", ch)
             ow = ch.overwrites[s.default_role]
+            if ch.type == discord.ChannelType.voice:
+                self.assertEqual(ow.view_channel, cat.name not in (b.PRIVATE, b.LIVE))
+                self.assertEqual(ow.connect, ow.view_channel)
+                if cat.name in (b.PRIVATE, b.LIVE):
+                    ids = {t.name for t, v in ch.overwrites.items() if v.connect}
+                    self.assertEqual(
+                        ids,
+                        (
+                            {"Founder", "Moderator"}
+                            if cat.name == b.PRIVATE
+                            else {"Founder", "Moderator", "Alpha Tester"}
+                        ),
+                    )
+                    self.assertFalse(ow.speak)
+                continue
             self.assertEqual(ow.view_channel, cat.name != b.PRIVATE)
             if cat.name in (b.INFO, b.LIVE):
                 self.assertFalse(ow.send_messages)
-        self.assertEqual(await b.inventory(s), ([], [], []))
+        self.assertEqual((await b.inventory(s))[:3], ([], [], []))
+        voice = next(
+            c
+            for c in s.channels
+            if c.type == discord.ChannelType.voice and c.category.name == b.PRIVATE
+        )
+        voice.overwrites[s.default_role].view_channel = True
+        self.assertIn(voice.name, (await b.inventory(s))[2])
 
     async def test_existing(self):
         s = Server()
@@ -89,4 +138,63 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         await v.change(interaction, state="accepted")
         self.assertEqual(interaction.response.edit_message.await_args.kwargs["embed"].description, "A")
         self.assertEqual(b.QueueView("accepted").render()[0].description, "B")
-        self.assertEqual(len([cmd.to_dict(b.tree) for cmd in b.tree.get_commands(guild=b.guild)]), 6)
+        self.assertEqual(len([cmd.to_dict(b.tree) for cmd in b.tree.get_commands(guild=b.guild)]), 16)
+
+    async def test_existing_v2(self):
+        s = Server()
+        with patch.dict(b.VOICE, {}, clear=True):
+            await b.create_missing(s, await b.inventory(s))
+        plan = await b.inventory(s)
+        self.assertEqual(sum(len(ns) for _, _, ns in plan[1]), 8)
+        s.roles.append(Entity("Moderator"))
+        self.assertFalse(b.preview(s, await b.inventory(s))[1])
+        with self.assertRaises(ValueError):
+            await b.create_missing(s, plan)
+
+    async def test_poll_tasks(self):
+        d = self.db
+        num, _, _ = b.submit(d, "enemy", "Shark", 1)
+        d.execute("INSERT INTO polls VALUES(?,?)", (num, "123"))
+        self.assertEqual(b.studio.support(d, 123, 1), (0, 1))
+        self.assertEqual(b.studio.support(d, 123, 2), (1, 2))
+        self.assertFalse(b.studio.task_data(d, num))
+        b.decide_ticket(num, "accepted", b.owner)
+        self.assertIsNone(b.studio.support(d, 123, 3))
+        row = b.studio.task_data(d, num)
+        self.assertEqual(row[2], "backlog")
+        self.assertIn("Shark", b.studio.template(num, row))
+        bug, _, _ = b.submit(d, "bug", "shark broken", 1)
+        self.assertEqual(b.studio.rank(d)[0][0], bug)
+        self.assertTrue(b.studio.Vote().is_persistent())
+        self.assertTrue(b.studio.Alerts().is_persistent())
+
+    async def test_memory(self):
+        for n in range(6):
+            b.studio.remember(self.db, "1", str(n), "reply")
+        self.assertEqual(len(b.studio.recall(self.db, "1")), 3)
+        self.assertEqual(b.studio.recall(self.db, "2"), [])
+        with patch("studio.time.time", return_value=10**10):
+            self.assertEqual(b.studio.recall(self.db, "1"), [])
+        with patch.dict(os.environ, AI_DAILY_LIMIT="1"):
+            self.assertTrue(b.studio.take_budget(self.db))
+            self.assertFalse(b.studio.take_budget(self.db))
+
+    async def test_capture(self):
+        self.assertIsNone(b.studio.detect("hi everyone here", "suggestions"))
+        self.assertEqual(b.studio.detect("add a chicken cannon", "suggestions"), "idea")
+        self.assertEqual(b.studio.detect("the elevator freezes again", "enemy-ideas"), "bug")
+        self.assertIsNone(b.studio.detect("hi", "suggestions"))
+        b.submit(self.db, "enemy", "microwave monster", 1)
+        self.assertIn("#1", b.studio.related(self.db, 2, "enemy", "microwave monsters"))
+
+    async def test_panels(self):
+        s = Server()
+        await b.create_missing(s, await b.inventory(s))
+        s.text_channels = [c for c in s.channels if c.type == discord.ChannelType.text]
+        for c in s.text_channels:
+            c.send = AsyncMock(return_value=Entity("sent"))
+            c.get_partial_message = lambda i: SimpleNamespace(edit=AsyncMock())
+        self.assertFalse(await b.studio.publish_panels(s))
+        self.assertFalse(await b.studio.publish_panels(s))
+        self.assertEqual(sum(c.send.await_count for c in s.text_channels), len(b.studio.PANELS))
+        self.assertTrue(b.studio.active(b.studio.room(s, "welcome"), "welcome"))
