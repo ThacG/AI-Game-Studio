@@ -1,15 +1,56 @@
-# AI Studio V4 • You Asked For This!
+# AI Studio V5.5 • You Asked For This!
+
+[Game source and Studio playtest](https://github.com/ThacG/You-Asked-For-This) · [API budget setup](#activate-from-discord-on-your-phone)
+
+## First run with no credits
+
+Deploy main to the same Railway service with `python launch.py`, one replica and the existing persistent /data volume. Keep the six bot tokens, OWNER_ID, GUILD_ID and DB_PATH. No new secrets are required for the local tools. Check for Yuki 5.5 and five other workers. No setup rerun or extra invites needed.
+
+1. In Discord as OWNER_ID, open Atlas's `/studio`. Use `/simulate scenario:new_enemy`. Approve, test, request a fix, retest and clear the rehearsal. Use the practice number with `/simulate resume` after a timeout. This is a scripted exercise with separate state, mock costs and no GitHub, API, live QA or publishing actions.
+2. Try `/route bot:nova task:fix a minor typo` and `/route bot:nova task:diagnose a replication race condition`. These previews are free.
+3. Use `/remember` for a design constraint like “All hazards need a visible tell and a solo solution”. Scope it to all development roles or one desk. Review with `/memory` and remove with `/forget_rule`. OpenAI advice takes up to six newest applicable rules, truncated to 800 characters. Public Yuki chat and journal summaries never receive these rules.
+4. Yuki takes `/submit_ticket` and owner review in `/queue`. Accepted tickets enter Atlas’s proposal list. Open `/proposal ticket:7` using the real number. Approve to assign Nova and, for visual requests, Mira. Reject closes that proposal. Use Request changes and Reopen for revisions. Buttons expire after five minutes. Run the command again for a fresh view.
+5. Use `/handoff` to put a non-sensitive instruction on a desk. Open `/nova`, `/mira` or `/echo` for pending work. `/crew` shows the latest evidence. Once an actual build exists, register `/nova_build`. Mira needs an art record at ready for visual tickets. Failed or blocked QA returns work to Nova. Record every real check with Echo. Reopen `/proposal` for owner clearance. A changed build, check or art record invalidates clearance. Only then use `/task action:released` for tracking. This does not deploy a Roblox game.
+6. Set `ATLAS_DAILY=1` for an optional daily private summary. Queues are derived from actual stored records. They organise work but do not execute code, discuss indefinitely or run Studio/Blender unattended.
+
+## Routing and cost
+
+The default OpenAI router is a local ruleset. It checks the task text and role before building the reservation. Complex signals outrank minor wording. No paid classifier, retries or background escalation. Model availability depends on the API project.
+
+| Example | Model | Effort |
+| --- | --- | --- |
+| Typo, small fix, palette, simple summary | GPT-6 Luna | low |
+| Normal implementation question | GPT-6.2 Sol | low or medium |
+| Architecture, replication, data loss, procedural rig | GPT-6.3 Astra | medium |
+| Explicit deep review | GPT-6.3 Astra | high |
+
+Use depth quick, standard or deep on the four specialist ask commands and Atlas's /plan. Quick uses Luna low and standard uses Sol medium. V4 model pins persist and override the chosen model. Reset each pin with `/ai_model bot:nova model:auto` and substitute the appropriate bot. Yuki defaults to Luna low. The budget dashboard shows the last actual route. Larger contexts can require approval or exceed the V4 per-request ceiling. Use /budget to check. Legacy mode uses its own settings.
+
+## Sage’s permanent studio journal
+
+Sage groups recorded studio activity into sessions separated by 30 idle minutes. It checks once per minute and processes the oldest session first. End one now with `/sage_close`. Export all closed sessions privately with `/sage_journal`. Add decisions with `/sage_note`. The file is **StudioSessions.md** next to DB_PATH, normally /data/StudioSessions.md. The SQLite archive can rebuild the one Markdown file on export. Large downloads are gzipped. Beyond the upload limit use the volume.
+
+Sage uses Luna low once per closed session when OpenAI is active and funded. The input is capped at 4,800 characters with a full activity list retained locally. If disabled, unavailable or over budget, a local summary is saved without later retries. Set `SAGE_SUMMARIES=0` to keep summaries offline. Periodic work costs nothing when idle.
+
+Recorded events include ticket numbers and decisions, art status, builds, tests, playtest counts, owner notes and handoffs, plus up to 240 characters of owner-only AI replies. Set `STUDIO_LOG_ADVICE=0` to omit reply excerpts. Keep these entries non-sensitive. The journal does not ingest Discord history, raw player tickets, private Yuki chat, or personal ChatGPT sessions. It persists across restarts and is separate from /forget. Session data may reach OpenAI. Owner-authorised handoffs can also reach the configured advice provider when asking about the same ticket. Keep the database and backups private.
+
+## Optional GitHub bridge
+
+Only Atlas needs `ATLAS_GAME_PAT`. Use a fine-grained token scoped to ThacG/You-Asked-For-This with repository contents and pull requests read/write. Store it only in Railway. Leave unset until needed.
+
+For an approved proposal, preview `/game_pr` with your own non-sensitive brief. Confirm with confirm=True to create studio/ticket-N, add docs/tasks/N.md and open a draft PR against main. This sends only your brief and a fixed checklist. Existing PR links are returned on repeat runs. Inspect partial results on GitHub before retrying. No automatic merge or production write. The owner must implement and review the code separately.
+
 
 ## Activate from Discord on your phone
 
-1. Deploy main to the existing Railway service. Keep one replica, the same /data volume, database path, Discord variables and Dockerfile command `python launch.py`. Back up the volume before changing production. Check for Yuki 4.0 in logs. No new bot invitation, privileged intents or server setup required.
-2. As OWNER_ID, run Yuki’s private `/budget`. Inspect the six defaults for free. Until activated, tickets, votes, exports, task tracking, design templates and QA records still work.
+1. Deploy main to the existing Railway service. Keep one replica, the same /data volume, database path, Discord variables and Dockerfile command `python launch.py`. Back up the volume before changing production. Check for Yuki 5.5 in logs. No new bot invitation, privileged intents or server setup required.
+2. As OWNER_ID, run Yuki’s private `/budget`. Inspect the six allocations for free. Until activated, tickets, votes, exports, task tracking, design templates and QA records still work.
 3. After claiming the [API credit benefit](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions), check the **remaining USD grant and expiry** in [API Billing](https://platform.openai.com/settings/organization/billing/overview). For grant-only use, avoid paid balances, auto-recharge and paid invoicing. Use a dedicated project in the linked organisation. Other projects may spend the same grant.
 4. Create a [project API key](https://platform.openai.com/api-keys) with Responses access. Enter it **only** in Railway as `STUDIO_OPENAI_KEY` and apply the deployment. The launcher shares this one secret with the six trusted workers. Each Discord token stays separate. No new AI URL or model variables needed.
 5. Use `/budget_start` with an amount no higher than the remaining grant (USD 1–500) and `expires` as YYYY-MM-DD. Choose a cutoff at 00:00 UTC on or before the actual expiration, within 32 days. Check the local time preview and tap **Activate this period**. The bot cannot read your provider balance. Active periods cannot be reset. Verify each renewal and repeat manually. Never re-enter the original amount if you have spent part of it.
-6. Try `/nova_ask` with “Give three server checks for a chicken pickup” and `/mira_ask` with “Design a supermarket dinosaur silhouette”. Review `/budget` after each. A key indicator only shows presence. The first successful call verifies access for that model. Check the provider dashboard for actual usage. No background AI tasks or automated deployment of game changes.
+6. Try `/nova_ask` with “Give three server checks for a chicken pickup” and `/mira_ask` with “Design a supermarket dinosaur silhouette”. Review `/budget` after each. A key indicator only shows presence. The first successful call verifies access for that model. Check the provider dashboard for actual usage. Sage can now summarise closed sessions automatically.
 
-| Bot | Default | Share | Usable on a $100 grant | First text command |
+| Bot | Typical example | Share | Usable on a $100 grant | First text command |
 | --- | --- | ---: | ---: | --- |
 | Yuki | GPT-6 Luna | 5% | $4.75 | /ask |
 | Atlas | GPT-6.2 Sol | 10% | $9.50 | /plan |
@@ -22,7 +63,7 @@
 
 - `/budget action:pause` stops new OpenAI calls across all workers. In-flight work can finish. Use `resume` after checking billing. Pausing, restarting and changing models preserve spending. Select a supported alternative via `/ai_model` without restarting.
 - The ledger keeps 5% unallocated. It reserves against both limits in one SQLite transaction, then estimates cost from usage including reasoning tokens. It prices every input token conservatively at up to twice standard input cost, ignores cache discounts and rounds up to microdollars. Check [Luna](https://developers.openai.com/api/docs/models/gpt-6-luna), [Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) and [Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) before changing rates in ai_hub.py. This is a local guard, not a billing guarantee. No provider balance sync or automatic purchases. A database reset or restoring an older backup can lose spend records. Pause and reconcile before reactivating.
-- Maximum 1,600 output tokens, low reasoning effort, standard tier, text only. Input reservation uses UTF-8 size plus overhead. Timeouts, crashes and missing usage keep a hold through expiry. Credit exhaustion and unexpectedly large actual estimates pause the period. Known rejected requests still count toward daily limits. See Railway logs for the HTTP status. For 401 check the key, for 403/404 check project/model access, for 429 check limits and credits.
+- Maximum 1,600 output tokens, task-dependent reasoning effort, standard tier, text only. Input reservation uses UTF-8 size plus overhead. Timeouts, crashes and missing usage keep a hold through expiry. Credit exhaustion and unexpectedly large actual estimates pause the period. Known rejected requests still count toward daily limits. See Railway logs for the HTTP status. For 401 check the key, for 403/404 check project/model access, for 429 check limits and credits.
 - Calls reserving over $0.10 need `/budget_approve` for the matching owner-only role. Check `/budget`, approve and repeat the identical prompt within five minutes of submission. No automatic retry. A digest ties approval to that model and prompt. Yuki is capped at $0.10, others at $0.20. Shorten the prompt if blocked. Owner DM alerts at 50%, 75% and 90% are checked every 15 minutes and grouped by role and studio. Allow DMs or check the dashboard. The ledger stores usage metadata and approval digests, separate from existing saved chat and advice.
 - AI chat defaults to owner-only. After reviewing privacy notices, set `YUKI_PUBLIC_AI=1` for community /ask. Public channel replies also require YUKI_LISTEN and onboarded channels. OpenAI requests set store=false. Keep personal data and secrets out of all questions.
 - Optional local fallback is off. Only when a role share is too small for its next request, an owner-only bot can use your own trusted HTTPS Chat Completions endpoint. For Nova set `NOVA_LOCAL_FALLBACK=1`, `NOVA_LOCAL_URL` (full route), `NOVA_LOCAL_KEY` (separate secret) and `NOVA_LOCAL_MODEL`. Substitute the other owner-only prefixes as needed. Up to 10 fallback attempts per role per UTC day. No Yuki forwarding. Only use a server you control with no paid upstream. Its costs are outside this ledger.
@@ -60,13 +101,13 @@ Set `YUKI_TOKEN` for Yuki on the existing service before deploying this version.
 4. Once a real test build exists, use **/nova_build** with ticket, a unique build label and the changes. This marks the Atlas job testing. It never builds or deploys code.
 5. Open **/echo ticket:7**. Put the optional Studio test Script beside Nova’s Contract_7 ModuleScript in a private Studio project and run Play. This checks only the starter lifecycle. Use the dropdown and form or /echo_check to record the six actual checks, outcomes and evidence. A new revision starts with no passes. Only the latest observation per case per build is stored. Current-build reports can be exported. No test status automatically publishes a game.
 6. **/sage** counts live ticket support and workflow states from SQLite. **/sage_log** adds one batch of manual playtest totals. Use a unique anonymous label and non-overlapping groups of runs. Completed means objective met, extracted means at least one player returned. Each divides by total starts. See /sage_batches for the latest ten or /sage_remove to correct a mistake. CSV exports include aggregate counts only. No Roblox analytics are connected.
-7. **/crew ticket:7** in Atlas shows the combined status. A role’s actual activity is reflected in the shared data even if that bot is offline. Use /task to change release tracking manually.
+7. **/crew ticket:7** in Atlas shows the combined status. A role’s actual activity is reflected in the shared data even if that bot is offline. Clear the current revision in /proposal before marking it released with /task.
 
 Use the Guide button on each desk. Ticket pickers list the 25 newest active tickets. Enter an older ID directly. Reopen a dashboard when its 10-minute buttons expire or after a deployment. If no tickets appear, verify GUILD_ID, DB_PATH and the acceptance decision.
 
 ## Specialist advice
 
-Each specialist has a different AI instruction and budget. Use /nova_ask, /mira_ask, /echo_ask or /sage_ask. Only the owner’s question is sent with a fixed role description. Include any useful non-sensitive context yourself. The optional ticket argument saves the latest Q&A for that specialist against an active ticket. Sage handles aggregate questions only. Saved advice can appear in private downloads. No provider can run tools, publish changes, or mark tests as passed.
+Each specialist has a different AI instruction and budget. Use /nova_ask, /mira_ask, /echo_ask or /sage_ask. Requests include the owner’s question, role instructions, up to two relevant desk notes and applicable design constraints. Include any useful non-sensitive context yourself. The optional ticket argument saves the latest Q&A for that specialist against an active ticket. Sage handles aggregate questions only. Saved advice can appear in private downloads. No provider can run tools, publish changes, or mark tests as passed.
 
 ### Legacy mode only
 
@@ -88,7 +129,7 @@ Use a trusted provider supporting Bearer auth, messages, max_tokens and choices[
 
 ## Update Yuki alone
 
-Merge this release, keeping the current Railway service and settings. No new variables needed. Look for **StudioRelay online • Yuki 4.0** and run /yuki. After a successful guild command sync the four planning commands are removed from Yuki. Run /onboard again if old panels still describe Atlas as part of Yuki. Existing tickets, roles, rooms and task drafts remain intact.
+Merge this release, keeping the current Railway service and settings. No new variables needed. Look for **StudioRelay online • Yuki 5.5** and run /yuki. After a successful guild command sync the four planning commands are removed from Yuki. Run /onboard again if old panels still describe Atlas as part of Yuki. Existing tickets, roles, rooms and task drafts remain intact.
 
 ## Add Atlas later from a phone
 
@@ -105,7 +146,7 @@ No paid AI is required for ranking, status edits or basic task exports. Only in 
 ## Server setup on your phone
 
 1. Keep the service, Discord application and SQLite volume. Back up /data first. Keep YUKI_TOKEN, GUILD_ID, OWNER_ID and DB_PATH=/data/relay.db. OWNER_ID must be the actual Discord server owner's user ID for provisioning. Never paste credentials into Discord or GitHub.
-2. Merge this release and check Railway's active deployment for **StudioRelay online • Yuki 4.0**. If auto-deploy is disabled, deploy the latest main commit. No new variables are required for server setup. The migration adds SQLite tables and an index. Old tickets and votes stay in place.
+2. Merge this release and check Railway's active deployment for **StudioRelay online • Yuki 5.5**. If auto-deploy is disabled, deploy the latest main commit. No new variables are required for server setup. The migration adds SQLite tables and an index. Old tickets and votes stay in place.
 3. In Discord server settings give Yuki Manage Channels, Manage Roles, View Channels, Send Messages, Embed Links, Read Message History, Attach Files, Connect and Speak. For fresh read-only sections also allow Create Public Threads, Create Private Threads and Send Messages in Threads during setup. No Administrator. Position Yuki above the two alert roles and below privileged staff roles where possible.
 4. Run /setup_server. Check the preview and the members of Founder, Moderator and Alpha Tester before confirming. The two new alert roles should be created by Yuki. Existing alert roles are never adopted by name. Rename a conflicting manual role if needed. Rerun after a partial failure. Review skipped names manually. Existing channels, including insecure ones, are never automatically repaired or moved.
 5. Use Discord’s role preview or a normal test account to check the voice matrix below. Do not sync restricted rooms with their parent category. Assign staff and tester roles manually. Remove Manage Channels after setup. Keep Manage Roles for alert buttons.

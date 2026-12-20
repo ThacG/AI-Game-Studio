@@ -109,12 +109,12 @@ def job(db, n):
 
 def active_jobs(db):
     return db.execute("""SELECT id FROM tickets LEFT JOIN jobs ON id=ticket
-    WHERE state='accepted' AND COALESCE(stage,'backlog')!='released' ORDER BY id DESC""").fetchall()
+    WHERE state='accepted' AND COALESCE(stage,'backlog') NOT IN ('released','rejected') ORDER BY id DESC""").fetchall()
 
 
 def require_job(db, n):
     row = job(db, n)
-    if not row or row[2] == "released":
+    if not row or row[2] in ("released","rejected"):
         raise ValueError("Choose an accepted, unreleased ticket. Review it in Yuki’s /queue first.")
     return row
 

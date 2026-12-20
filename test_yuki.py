@@ -61,11 +61,7 @@ class Server:
     async def create_text_channel(self, name, category, **kwargs):
         self.channels.append(
             Entity(
-                name,
-                type=discord.ChannelType.text,
-                category=category,
-                category_id=category.id,
-                **kwargs
+                name, type=discord.ChannelType.text, category=category, category_id=category.id, **kwargs
             )
         )
 
@@ -114,9 +110,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(ow.send_messages)
         self.assertEqual((await b.inventory(s))[:3], ([], [], []))
         voice = next(
-            c
-            for c in s.channels
-            if c.type == discord.ChannelType.voice and c.category.name == b.PRIVATE
+            c for c in s.channels if c.type == discord.ChannelType.voice and c.category.name == b.PRIVATE
         )
         voice.overwrites[s.default_role].view_channel = True
         self.assertIn(voice.name, (await b.inventory(s))[2])
@@ -204,7 +198,25 @@ class Tests(unittest.IsolatedAsyncioTestCase):
     async def test_distinct_bots(self):
         yuki = {cmd.name for cmd in b.tree.get_commands(guild=b.guild)}
         atlas = {cmd.to_dict(a.tree)["name"] for cmd in a.tree.get_commands(guild=a.guild)}
-        self.assertEqual(atlas, {"atlas", "task", "brief", "plan", "crew"})
+        self.assertEqual(
+            atlas,
+            {
+                "atlas",
+                "task",
+                "brief",
+                "plan",
+                "crew",
+                "studio",
+                "simulate",
+                "proposal",
+                "remember",
+                "memory",
+                "forget_rule",
+                "route",
+                "game_pr",
+                "handoff",
+            },
+        )
         self.assertFalse(yuki & atlas)
         self.assertIsNot(b.client, a.client)
         self.assertEqual(a.client.intents.value, 0)
@@ -263,7 +275,12 @@ class Tests(unittest.IsolatedAsyncioTestCase):
     async def test_independent_ai(self):
         with patch.dict(
             os.environ,
-            {"STUDIO_AI_MODE": "legacy", "AI_URL": "https://example.invalid", "AI_KEY": "foo", "AI_MODEL": "bar"},
+            {
+                "STUDIO_AI_MODE": "legacy",
+                "AI_URL": "https://example.invalid",
+                "AI_KEY": "foo",
+                "AI_MODEL": "bar",
+            },
             clear=True,
         ):
             self.assertTrue(b.studio.configured())

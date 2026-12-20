@@ -109,13 +109,13 @@ def take_budget(db, prefix=""):
     k = prefix + "calls:" + today
     n = int(read(db, k) or 0)
     cap = os.getenv(prefix + "AI_DAILY_LIMIT", "50")
-    if not cap.isdecimal() or len(cap)>6 or n >= int(cap):
+    if not cap.isdecimal() or len(cap) > 6 or n >= int(cap):
         return False
     save(db, k, n + 1)
     return True
 
 
-async def generate(system, prompt, context=(), *, database=None, prefix=""):
+async def generate(system, prompt, context=(), *, database=None, prefix="", style="auto"):
     db = database if database is not None else b.db
     if not configured(prefix):
         return None
@@ -126,7 +126,7 @@ async def generate(system, prompt, context=(), *, database=None, prefix=""):
         )
     messages.append({"role": "user", "content": prompt})
     if ai_hub.mode() == "openai":
-        return await ai_hub.respond(db, prefix, messages)
+        return await ai_hub.respond(db, prefix, messages, style)
     if not take_budget(db, prefix):
         return None
     payload = dict(model=os.environ[prefix + "AI_MODEL"], messages=messages, max_tokens=500)
@@ -483,7 +483,7 @@ def register(app):
         await b.reply(
             i,
             b.card(
-                "❄️ Yuki 4 • Systems",
+                "❄️ Yuki 5.5 • Systems",
                 "\n".join(("🟢 " if v else "⚪ ") + k for k, v in flags.items())
                 + f"\nPanels registered • {sum(bool(read(b.db,'feed:'+s)) for s in PANELS)}/{len(PANELS)}\nOpenAI spend and controls • `/budget`",
             ),
@@ -498,7 +498,11 @@ def register(app):
         await i.response.defer(ephemeral=True, thinking=True)
         if not community_ai() and not b.authorised(i):
             return await b.reply(
-                i, b.card("Private testing", "AI chat is currently owner-only. Use /submit_ticket for ideas and bugs.")
+                i,
+                b.card(
+                    "Private testing",
+                    "AI chat is currently owner-only. Use /submit_ticket for ideas and bugs.",
+                ),
             )
         uid = str(i.user.id)
         before = read(b.db, "forget:" + uid)

@@ -16,6 +16,7 @@ SHARED = {
     "DB_PATH",
     "STUDIO_OPENAI_KEY",
     "STUDIO_AI_MODE",
+    "STUDIO_LOG_ADVICE",
     "SSL_CERT_FILE",
     "SSL_CERT_DIR",
 }

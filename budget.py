@@ -33,7 +33,7 @@ def dashboard(b):
     period = hub.current(db)
     if hub.mode() != "openai":
         return b.card(
-            "Studio V4 • OpenAI inactive",
+            "Studio V5.5 • OpenAI inactive",
             "Legacy calls are outside this ledger. Use STUDIO_AI_MODE=openai to enable the budget controls.",
             b.GOLD,
         )
@@ -51,22 +51,24 @@ def dashboard(b):
         )
         status += f"\n**{state}** · Ends <t:{end}:f>\n**{dollars(total)} / {dollars(hub.cap(credit))}** allocated · includes {dollars(held)} held\n5% safety buffer · Grant entered {dollars(credit)}"
         latest = db.execute(
-            "SELECT role,status FROM ai_calls WHERE period=? ORDER BY id DESC LIMIT 1", (pid,)
+            "SELECT role,status,model,effort FROM ai_calls LEFT JOIN ai_routes ON ai_calls.id=ai_routes.call WHERE period=? ORDER BY ai_calls.id DESC LIMIT 1",
+            (pid,),
         ).fetchone()
         if latest:
-            status += f"\nLast request · {latest[0].title()} · {latest[1]}"
+            status += f"\nLast request · {latest[0].title()} · {latest[1]} · {latest[2]} · {latest[3] or 'legacy'}"
         status += "\nUse `/budget action:pause` or `resume`. In-flight calls may finish."
     if not period or period[1] <= time.time():
         status += (
             "\n**Paid calls locked** · Use `/budget_start` only after verifying your available credits."
         )
-    card = b.card("💳 Studio V4 • AI budget", status)
+    card = b.card("💳 Studio V5.5 • AI budget", status)
     for role, (_, weight) in hub.TEAM.items():
         total, n, held = totals.get(role, (0, 0, 0))
         limit = hub.cap(credit, role)
         percent = (100 * total // limit) if limit else 0
         bar = "🟠" if percent >= 75 else "🔵" if percent >= 50 else "⚪"
-        model = hub.select_model(db, role)
+        pin = db.execute("SELECT model FROM ai_models WHERE role=?", (role,)).fetchone()
+        model = pin[0] if pin else "Auto"
         value = f"`{model}` · {weight}% share"
         if period:
             value += f"\n{dollars(total)} / {dollars(limit)} · {percent}% · {n} calls"
@@ -186,13 +188,16 @@ def register(b):
     async def ai_model(
         i: discord.Interaction,
         bot: Literal["yuki", "atlas", "nova", "mira", "echo", "sage"],
-        model: Literal["gpt-6-luna", "gpt-6.2-sol", "gpt-6.3-astra"],
+        model: Literal["auto", "gpt-6-luna", "gpt-6.2-sol", "gpt-6.3-astra"],
     ):
         if not b.authorised(i):
             return await b.denied(i)
         with b.db:
             b.db.execute("DELETE FROM ai_review WHERE role=?", (bot,))
-            b.db.execute("INSERT OR REPLACE INTO ai_models VALUES(?,?)", (bot, model))
+            if model == "auto":
+                b.db.execute("DELETE FROM ai_models WHERE role=?", (bot,))
+            else:
+                b.db.execute("INSERT OR REPLACE INTO ai_models VALUES(?,?)", (bot, model))
         await b.reply(i, dashboard(b))
 
 
@@ -209,7 +214,7 @@ async def notify(b):
         owner = b.client.get_user(b.owner) or await b.client.fetch_user(b.owner)
         await owner.send(
             embed=b.card(
-                "🟠 Studio V4 • Budget alert",
+                "🟠 Studio V5.5 • Budget alert",
                 "\n".join(
                     f"**{scope.title()}** reached {level}% of its estimated limit."
                     for scope, level in rows

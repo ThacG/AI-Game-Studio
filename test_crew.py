@@ -68,13 +68,11 @@ class Specialists(unittest.IsolatedAsyncioTestCase):
                 self.assertLess(len(e), 6000)
                 self.assertTrue(v.to_components())
                 self.assertTrue(
-                    any(
-                        isinstance(x, crew.discord.ui.Button) and x.label == "Guide" for x in v.children
-                    )
+                    any(isinstance(x, crew.discord.ui.Button) and x.label == "Guide" for x in v.children)
                 )
                 self.assertEqual(e.colour.value, w.TEAM[role][2])
                 v.stop()
-        self.assertEqual(len(names), 14)
+        self.assertEqual(len(names), 17)
 
     async def test_owner_checks(self):
         for role in w.TEAM:

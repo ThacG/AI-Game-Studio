@@ -1,6 +1,8 @@
 """One separately authenticated Discord client per studio specialist."""
 
 import io
+import pipeline
+import journal
 import os
 import time
 from typing import Literal
@@ -248,17 +250,25 @@ class CheckForm(discord.ui.Modal):
 
 class Specialist(discord.Client):
     def __init__(self, role, db, guild, owner):
-        super().__init__(
-            intents=discord.Intents.none(), allowed_mentions=discord.AllowedMentions.none()
-        )
+        super().__init__(intents=discord.Intents.none(), allowed_mentions=discord.AllowedMentions.none())
         self.role, self.db, self.server, self.owner = role, db, discord.Object(id=guild), owner
         self.prefix = role.upper() + "_"
         self.tree = app_commands.CommandTree(self)
         w.migrate(db)
+        pipeline.migrate(db)
         self.register()
+        if role == "sage":
+            journal.register(self)
 
     async def setup_hook(self):
         await self.tree.sync(guild=self.server)
+        if self.role == "sage" and self.user is not None:
+            self.writer = journal.start(self)
+
+    async def close(self):
+        if hasattr(self, "writer"):
+            self.writer.cancel()
+        await super().close()
 
     async def on_ready(self):
         print(f"{self.role.title()} online • {w.TEAM[self.role][1]}", flush=True)
@@ -339,11 +349,22 @@ class Specialist(discord.Client):
             @command(
                 role, "Owner • Open " + w.TEAM[role][1] + " for an accepted ticket, or show the latest"
             )
-            async def desk(
-                i: discord.Interaction, ticket: app_commands.Range[int, 1, 999999999] = None
-            ):
+            async def desk(i: discord.Interaction, ticket: app_commands.Range[int, 1, 999999999] = None):
                 if await self.guard(i):
-                    await self.send(i, *self.render(ticket))
+                    tasks = pipeline.queue(self.db, self.role)
+                    if ticket is None and tasks:
+                        ticket = tasks[-1][0]
+                    e, v = self.render(ticket)
+                    if ticket:
+                        notes = self.db.execute(
+                            "SELECT note FROM studio_notes WHERE ticket=? AND target=? ORDER BY id DESC LIMIT 3",
+                            (ticket, role),
+                        ).fetchall()
+                        if notes:
+                            field(e, "Latest handoff", "\n".join(safe(row[0], 300) for row in notes))
+                    if tasks:
+                        field(e, "Atlas assignments", " · ".join(f"#{n}" for n, _, _ in tasks[:12]))
+                    await self.send(i, e, v)
 
         else:
 
@@ -361,6 +382,7 @@ class Specialist(discord.Client):
             i: discord.Interaction,
             question: app_commands.Range[str, 4, 700],
             ticket: app_commands.Range[int, 1, 999999999] = None,
+            depth: Literal["auto", "quick", "standard", "deep"] = "auto",
         ):
             if not await self.guard(i):
                 return
@@ -382,7 +404,14 @@ class Specialist(discord.Client):
                 + w.TEAM[role][4]
                 + " Reply in the user's language with short headings, under 170 words. Never claim access to tools or hidden project data."
             )
-            result = await generate(system, question, database=self.db, prefix=self.prefix)
+            if ticket:
+                notes = self.db.execute(
+                    "SELECT note FROM studio_notes WHERE ticket=? AND target=? ORDER BY id DESC LIMIT 2",
+                    (ticket, role),
+                ).fetchall()
+                if notes:
+                    system += "\nOwner handoff: " + " | ".join(row[0] for row in notes)
+            result = await generate(system, question, database=self.db, prefix=self.prefix, style=depth)
             if not result:
                 return await self.send(
                     i,
@@ -443,9 +472,7 @@ class Specialist(discord.Client):
 
         elif role == "echo":
 
-            @command(
-                "echo_check", "Owner • Record or update a manual QA result on Nova’s current build"
-            )
+            @command("echo_check", "Owner • Record or update a manual QA result on Nova’s current build")
             async def check(
                 i: discord.Interaction,
                 ticket: int,

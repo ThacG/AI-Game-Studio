@@ -1,5 +1,8 @@
 """Atlas is an independent Discord application. Its only handoff is the studio database."""
 
+import headquarters
+import pipeline
+import sys
 import io
 import os
 import time
@@ -84,8 +87,8 @@ def offline():
     )
 
 
-async def generate(system, prompt):
-    return await provider(system, prompt, database=db, prefix="ATLAS_")
+async def generate(system, prompt, depth="auto"):
+    return await provider(system, prompt, database=db, prefix="ATLAS_", style=depth)
 
 
 def rank(db):
@@ -93,7 +96,7 @@ def rank(db):
     return db.execute("""SELECT id,kind,body,count(*) AS n,coalesce(stage,'pending') AS phase,
        count(*)+CASE WHEN kind='bug' THEN 3 ELSE 0 END AS score
        FROM tickets JOIN votes ON id=votes.ticket LEFT JOIN jobs ON jobs.ticket=id
-       WHERE state!='declined' AND coalesce(stage,'')!='released'
+       WHERE state!='declined' AND coalesce(stage,'') NOT IN ('released','rejected')
        GROUP BY id ORDER BY score DESC,id LIMIT 8""").fetchall()
 
 
@@ -148,7 +151,14 @@ async def housekeeping():
         return
     try:
         person = await client.fetch_user(owner)
-        await person.send(embed=report())
+        digest = report()
+        assignments = pipeline.queue(db)
+        digest.add_field(
+            name="Studio queue",
+            value=f"{len(assignments)} active · {sum(state=='review' for _,state,_ in assignments)} ready for review · /studio",
+            inline=False,
+        )
+        await person.send(embed=digest)
         save(db, "digest", today)
     except discord.HTTPException:
         print("Atlas DM unavailable", flush=True)
@@ -209,8 +219,19 @@ async def task(
         with db:
             db.execute("UPDATE jobs SET brief=? WHERE ticket=?", (result, ticket))
     elif action in STAGES:
+        blocked = False
         with db:
-            db.execute("UPDATE jobs SET stage=? WHERE ticket=?", (action, ticket))
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute(
+                "SELECT 1 FROM decisions WHERE ticket=? AND state='rejected'", (ticket,)
+            ).fetchone() or (action == "released" and not pipeline.can_release(db, ticket)):
+                blocked = True
+            else:
+                db.execute("UPDATE jobs SET stage=? WHERE ticket=?", (action, ticket))
+        if blocked:
+            return await reply(
+                i, card("Release blocked", "Complete /proposal and current-build QA first.")
+            )
     await reply(i, card(f"Atlas • #{ticket}", clean(template(ticket, task_data(db, ticket)))[:3950]))
 
 
@@ -232,13 +253,18 @@ async def brief(i: discord.Interaction, ticket: int):
 
 @tree.command(guild=guild, description="Owner only • Send your own sanitised brief to configured AI")
 @app_commands.checks.cooldown(2, 60)
-async def plan(i: discord.Interaction, brief: app_commands.Range[str, 1, 500]):
+async def plan(
+    i: discord.Interaction,
+    brief: app_commands.Range[str, 1, 500],
+    depth: Literal["auto", "quick", "standard", "deep"] = "auto",
+):
     if not authorised(i):
         return await denied(i)
     await i.response.defer(ephemeral=True, thinking=True)
     msg = await generate(
         "Design a You Asked For This! co-op Roblox contract. Give objective, twist, counterplay, solo fallback and three tests. No code. Under 150 words.",
         brief,
+        depth,
     )
     await reply(i, card("📋 Contract draft", clean(msg)[:3500]) if msg else offline())
 
@@ -282,8 +308,14 @@ async def crew(i: discord.Interaction, ticket: int):
     await reply(i, e)
 
 
+headquarters.register(sys.modules[__name__])
+
+
 @tree.error
 async def error(i, exc):
+    reason = getattr(exc, "original", exc)
+    if isinstance(reason, ValueError):
+        return await reply(i, card("Check this step", str(reason)[:500]))
     print("Atlas command error", type(getattr(exc, "original", exc)).__name__, flush=True)
     await reply(i, card("Try again shortly", "Check cooldowns, permissions and logs."))
 

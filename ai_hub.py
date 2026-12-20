@@ -1,8 +1,9 @@
-"""Studio V4. Ledger amounts are integer micro-USD. No plaintext prompt or credential logging."""
+"""Studio V5.5. Ledger amounts are integer micro-USD. No plaintext prompt or credential logging."""
 
 import asyncio
 import hashlib
 import math
+import routing
 import json
 import os
 import time
@@ -58,6 +59,9 @@ def migrate(db):
         role TEXT PRIMARY KEY, period INTEGER, fingerprint TEXT, expires INTEGER,
         amount INTEGER, approved INTEGER DEFAULT 0
     );
+    CREATE TABLE IF NOT EXISTS ai_routes(call INTEGER PRIMARY KEY, effort TEXT, reason TEXT);
+    CREATE TABLE IF NOT EXISTS studio_rules(id INTEGER PRIMARY KEY AUTOINCREMENT, scope TEXT, body TEXT);
+    CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, detail TEXT);
     CREATE TABLE IF NOT EXISTS ai_models(role TEXT PRIMARY KEY, model TEXT);
     """)
 
@@ -106,7 +110,7 @@ def stats(db, pid):
     return {r: (total, n, held) for r, total, n, held in rows}
 
 
-def reserve(db, role, prefix, messages):
+def reserve(db, role, prefix, messages, route=None):
     # Serialise across the six processes, never hold a write lock during HTTP.
     with db:
         db.execute("BEGIN IMMEDIATE")
@@ -115,7 +119,7 @@ def reserve(db, role, prefix, messages):
         if not p or p[3] or p[1] <= now + 90:
             return
         pid, _, credit, _ = p
-        model = select_model(db, role)
+        model = route.model if route else select_model(db, role)
         encoded = json.dumps(messages, ensure_ascii=False).encode()
         size = len(encoded) + 512
         if model not in RATES or size > 24000:
@@ -137,7 +141,9 @@ def reserve(db, role, prefix, messages):
             # Only the role cap may trigger a separately authorised local fallback.
             return FALLBACK
         if hold > 100000:
-            fingerprint = hashlib.sha256(model.encode() + encoded).hexdigest()
+            fingerprint = hashlib.sha256(
+                model.encode() + (route.effort.encode() if route else b"") + encoded
+            ).hexdigest()
             approved = db.execute(
                 "DELETE FROM ai_review WHERE role=? AND period=? AND fingerprint=? AND expires>? AND approved=1",
                 (role, pid, fingerprint, now),
@@ -153,6 +159,8 @@ def reserve(db, role, prefix, messages):
             VALUES(?,?,?,?,?,'pending')""",
             (pid, role, model, now, hold),
         ).lastrowid
+        if route:
+            db.execute("INSERT INTO ai_routes VALUES(?,?,?)", (cid, route.effort, route.reason))
         return cid, model
 
 
@@ -259,13 +267,31 @@ async def local_fallback(db, prefix, messages):
         return
 
 
-async def respond(db, prefix, messages):
+async def respond(db, prefix, messages, style="auto"):
     role = prefix.rstrip("_").lower() or "yuki"
     if role not in TEAM or not configured(prefix) or mode() != "openai":
         return
     async with LOCK:
-        reservation = reserve(db, role, prefix, messages)
+        route = routing.choose(db, role, messages[-1]["content"], style)
+        if role != "yuki" and style != "journal":
+            rules = db.execute(
+                "SELECT body FROM studio_rules WHERE scope IN ('all',?) ORDER BY id DESC LIMIT 6",
+                (role,),
+            ).fetchall()
+            if rules:
+                messages = [
+                    dict(
+                        messages[0],
+                        content=messages[0]["content"]
+                        + "\nOwner design constraints: "
+                        + " | ".join(x[0] for x in rules)[:800],
+                    ),
+                    *messages[1:],
+                ]
+        reservation = reserve(db, role, prefix, messages, route)
         if reservation is FALLBACK:
+            if style == "journal":
+                return None
             return await local_fallback(db, prefix, messages)
         if not reservation:
             return
@@ -278,7 +304,7 @@ async def respond(db, prefix, messages):
                 input=messages,
                 max_output_tokens=LIMIT,
                 store=False,
-                reasoning={"effort": "low"},
+                reasoning={"effort": route.effort},
                 service_tier="default",
             )
             status, data = await post(ENDPOINT, os.environ["STUDIO_OPENAI_KEY"].strip(), payload)
@@ -293,7 +319,7 @@ async def respond(db, prefix, messages):
                         "insufficient_quota",
                     ):
                         state = "credits exhausted"
-                    print(f"Studio V4 • {role} • API HTTP {status} • {state}", flush=True)
+                    print(f"Studio V5.5 • {role} • API HTTP {status} • {state}", flush=True)
                 return
             if data.get("status") != "completed":
                 state = "incomplete"
@@ -307,6 +333,19 @@ async def respond(db, prefix, messages):
             ).strip()
             if text:
                 state = "ok"
+                if style != "journal" and role != "yuki":
+                    with db:
+                        db.execute(
+                            "INSERT INTO activity(at,detail) VALUES(unixepoch(),?)",
+                            (
+                                f"{role.title()} prepared advice ({model}, {route.effort}). "
+                                + (
+                                    " ".join(text.split())[:240]
+                                    if os.getenv("STUDIO_LOG_ADVICE", "1") == "1"
+                                    else ""
+                                ),
+                            ),
+                        )
                 return text[:2600]
         except (aiohttp.ClientError, TimeoutError, ValueError, TypeError, KeyError, AttributeError):
             return

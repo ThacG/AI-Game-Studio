@@ -64,6 +64,14 @@ class BudgetTests(unittest.IsolatedAsyncioTestCase):
     async def test_models_and_cost(self):
         h.activate(self.db, 10000, self.end)
         for role, (model, weight) in h.TEAM.items():
+            model = {
+                "atlas": "gpt-6.2-sol",
+                "nova": "gpt-6.2-sol",
+                "mira": "gpt-6.2-sol",
+                "echo": "gpt-6.2-sol",
+                "yuki": "gpt-6-luna",
+                "sage": "gpt-6-luna",
+            }[role]
             prefix = "" if role == "yuki" else role.upper() + "_"
             self.assertEqual(await self.call(prefix), "Draft")
             url, key, payload = self.post.await_args.args
@@ -110,6 +118,8 @@ class BudgetTests(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(h.stats(self.db, 1)["nova"][2], 0)
 
     async def test_fallback_only_when_enabled(self):
+        with self.db:
+            self.db.execute("INSERT INTO ai_models VALUES(?,?)", ("nova", "gpt-6.3-astra"))
         h.activate(self.db, 100, self.end)
         for _ in range(5):
             h.reserve(self.db, "nova", "NOVA_", [])
@@ -230,6 +240,6 @@ class BudgetTests(unittest.IsolatedAsyncioTestCase):
 
     def test_all_yuki_command_lengths(self):
         for command in b.tree.get_commands(guild=b.guild):
-            self.assertLessEqual(len(command.description),100)
-            for option in command.to_dict(b.tree).get("options",[]):
-                self.assertLessEqual(len(option["description"]),100)
+            self.assertLessEqual(len(command.description), 100)
+            for option in command.to_dict(b.tree).get("options", []):
+                self.assertLessEqual(len(option["description"]), 100)
