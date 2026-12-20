@@ -8,6 +8,8 @@ import discord
 
 with patch.dict(os.environ, GUILD_ID="123", OWNER_ID="456", DB_PATH=":memory:"):
     import bot as b
+    import atlas as a
+    import launch
 
 
 class Entity:
@@ -138,7 +140,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         await v.change(interaction, state="accepted")
         self.assertEqual(interaction.response.edit_message.await_args.kwargs["embed"].description, "A")
         self.assertEqual(b.QueueView("accepted").render()[0].description, "B")
-        self.assertEqual(len([cmd.to_dict(b.tree) for cmd in b.tree.get_commands(guild=b.guild)]), 16)
+        self.assertEqual(len([cmd.to_dict(b.tree) for cmd in b.tree.get_commands(guild=b.guild)]), 12)
 
     async def test_existing_v2(self):
         s = Server()
@@ -157,14 +159,14 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         d.execute("INSERT INTO polls VALUES(?,?)", (num, "123"))
         self.assertEqual(b.studio.support(d, 123, 1), (0, 1))
         self.assertEqual(b.studio.support(d, 123, 2), (1, 2))
-        self.assertFalse(b.studio.task_data(d, num))
+        self.assertFalse(a.task_data(d, num))
         b.decide_ticket(num, "accepted", b.owner)
         self.assertIsNone(b.studio.support(d, 123, 3))
-        row = b.studio.task_data(d, num)
+        row = a.task_data(d, num)
         self.assertEqual(row[2], "backlog")
-        self.assertIn("Shark", b.studio.template(num, row))
+        self.assertIn("Shark", a.template(num, row))
         bug, _, _ = b.submit(d, "bug", "shark broken", 1)
-        self.assertEqual(b.studio.rank(d)[0][0], bug)
+        self.assertEqual(a.rank(d)[0][0], bug)
         self.assertTrue(b.studio.Vote().is_persistent())
         self.assertTrue(b.studio.Alerts().is_persistent())
 
@@ -198,3 +200,71 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await b.studio.publish_panels(s))
         self.assertEqual(sum(c.send.await_count for c in s.text_channels), len(b.studio.PANELS))
         self.assertTrue(b.studio.active(b.studio.room(s, "welcome"), "welcome"))
+
+    async def test_distinct_bots(self):
+        yuki = {cmd.name for cmd in b.tree.get_commands(guild=b.guild)}
+        atlas = {cmd.to_dict(a.tree)["name"] for cmd in a.tree.get_commands(guild=a.guild)}
+        self.assertEqual(atlas, {"atlas", "task", "brief", "plan"})
+        self.assertFalse(yuki & atlas)
+        self.assertIsNot(b.client, a.client)
+        self.assertEqual(a.client.intents.value, 0)
+        i = SimpleNamespace(guild_id=a.guild.id, user=Entity("member"), response=AsyncMock())
+        i.response.is_done = lambda: False
+        await a.atlas.callback(i)
+        self.assertEqual(i.response.send_message.await_args.kwargs["embed"].title, "Owner only")
+
+    async def test_token_isolation(self):
+        env = {
+            "DISCORD_TOKEN": "first",
+            "DB_PATH": "/data/relay.db",
+            "AI_KEY": "one",
+            "ATLAS_AI_KEY": "two",
+            "GUILD_ID": "123",
+        }
+        self.assertEqual(list(dict(launch.workers(env))), ["bot.py"])
+        self.assertEqual(len(dict(launch.workers(dict(env, ATLAS_TOKEN="first")))), 1)
+        bots = dict(launch.workers(dict(env, ATLAS_TOKEN="second")))
+        self.assertEqual(bots["bot.py"]["DB_PATH"], bots["atlas.py"]["DB_PATH"])
+        self.assertNotIn("ATLAS_TOKEN", bots["bot.py"])
+        self.assertNotIn("ATLAS_AI_KEY", bots["bot.py"])
+        self.assertNotIn("DISCORD_TOKEN", bots["atlas.py"])
+        self.assertNotIn("AI_KEY", bots["atlas.py"])
+        self.assertEqual(bots["atlas.py"]["ATLAS_TOKEN"], "second")
+
+    async def test_shared_database(self):
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as folder:
+            path = folder + "/relay.db"
+            y = b.connect(path)
+            second = b.connect(path)
+            try:
+                b.studio.migrate(y)
+                num, *_ = b.submit(y, "enemy", "Chicken", 1)
+                b.review(y, num, "accepted", b.owner, b.owner)
+                a.migrate(second)
+                self.assertEqual(a.task_data(second, num)[2], "backlog")
+                with second:
+                    second.execute(
+                        "UPDATE jobs SET stage='testing',brief='Keep me' WHERE ticket=?", (num,)
+                    )
+                b.studio.migrate(y)
+                self.assertEqual(
+                    y.execute("SELECT stage,brief FROM jobs").fetchone(), ("testing", "Keep me")
+                )
+                self.assertEqual(a.rank(second)[0][0], num)
+                with patch.object(a, "db", second):
+                    self.assertIn("Atlas", a.report().title)
+            finally:
+                y.close()
+                second.close()
+
+    async def test_independent_ai(self):
+        with patch.dict(
+            os.environ,
+            {"AI_URL": "https://example.invalid", "AI_KEY": "foo", "AI_MODEL": "bar"},
+            clear=True,
+        ):
+            self.assertTrue(b.studio.configured())
+            self.assertFalse(b.studio.configured("ATLAS_"))
+            self.assertIsNone(await a.generate("test", "test"))

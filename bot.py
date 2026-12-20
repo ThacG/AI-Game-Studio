@@ -59,7 +59,7 @@ class Client(discord.Client):
         await tree.sync(guild=guild)
 
     async def on_ready(self):
-        print("StudioRelay online • Yuki 3", flush=True)
+        print("StudioRelay online • Yuki 3.1", flush=True)
 
 
 intents = discord.Intents.none()
@@ -121,12 +121,12 @@ async def yuki(i: discord.Interaction):
     if authorised(i):
         e.add_field(
             name="📌 Studio",
-            value="`/onboard` Publish panels · `/status` Check settings\n`/poll` Publish a vote · `/atlas` Rank work\n`/task` Manage a job · `/brief` Export a task",
+            value="`/onboard` Publish panels · `/status` Check settings\n`/poll` Publish a vote",
             inline=False,
         )
         e.add_field(
             name="🔑 Owner tools",
-            value="`/queue` Review tickets\n`/decide` Decide by ID\n`/plan` Draft a contract\n`/setup_server` Preview server layout",
+            value="`/queue` Review tickets\n`/decide` Decide by ID\n`/setup_server` Preview server layout",
             inline=False,
         )
     await reply(i, e)
@@ -251,19 +251,6 @@ async def decide(
     if not authorised(i):
         return await denied(i)
     await reply(i, decide_ticket(ticket, decision, i.user.id))
-
-
-@tree.command(guild=guild, description="Owner only • Send your own sanitised brief to configured AI")
-@app_commands.checks.cooldown(2, 60)
-async def plan(i: discord.Interaction, brief: app_commands.Range[str, 1, 500]):
-    if not authorised(i):
-        return await denied(i)
-    await i.response.defer(ephemeral=True, thinking=True)
-    msg = await studio.generate(
-        "Design a You Asked For This! co-op Roblox contract. Give objective, twist, counterplay, solo fallback and three tests. No code. Under 150 words.",
-        brief,
-    )
-    await reply(i, card("📋 Contract draft", clean(msg)[:3500]) if msg else studio.offline())
 
 
 def key(name):
