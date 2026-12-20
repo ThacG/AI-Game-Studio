@@ -4,6 +4,7 @@ import io
 import os
 import time
 from typing import Literal
+import workflows as w
 import discord
 from discord import app_commands
 from discord.ext import tasks
@@ -30,6 +31,7 @@ def migrate(db):
 
 
 migrate(db)
+w.migrate(db)
 
 
 class Atlas(discord.Client):
@@ -165,7 +167,7 @@ async def atlas(i: discord.Interaction):
     e = report()
     e.add_field(
         name="Project desk",
-        value="`/task` Track work · `/brief` Export a handoff · `/plan` Draft a contract",
+        value="`/task` Track work · `/brief` Export a handoff · `/plan` Draft a contract\n`/crew` Check engineering, art and QA",
         inline=False,
     )
     e.add_field(
@@ -239,6 +241,45 @@ async def plan(i: discord.Interaction, brief: app_commands.Range[str, 1, 500]):
         brief,
     )
     await reply(i, card("📋 Contract draft", clean(msg)[:3500]) if msg else offline())
+
+
+@tree.command(guild=guild, description="Owner • Check specialist work and recorded QA on one ticket")
+async def crew(i: discord.Interaction, ticket: int):
+    if not authorised(i):
+        return await denied(i)
+    row = task_data(db, ticket)
+    if not row:
+        return await reply(i, card("No accepted ticket", "Use Yuki’s /queue to accept the ticket."))
+    revision = w.build(db, ticket)
+    art = w.art(db, ticket)
+    state, records = w.qa(db, ticket)
+    e = card(f"Studio review • #{ticket} · {row[2].title()}", clean(row[1])[:450])
+    e.add_field(
+        name="🟠 Nova",
+        value=(
+            ("Build " + clean(revision[0]) + " · " + clean(revision[1])[:400])
+            if revision
+            else "No revision logged · /nova_build"
+        ),
+        inline=False,
+    )
+    e.add_field(
+        name="🌸 Mira",
+        value=(
+            (f"{art[0]} · {art[3]} · " + clean(art[2])[:400]) if art else "No art brief · /mira_design"
+        ),
+        inline=False,
+    )
+    e.add_field(
+        name="🔴 Echo",
+        value=f"{state} · {len(records)}/{len(w.CHECKS)} manual observations · /echo",
+        inline=False,
+    )
+    votes = db.execute("SELECT count(*) FROM votes WHERE ticket=?", (ticket,)).fetchone()[0]
+    e.add_field(
+        name="🟢 Sage", value=f"{votes} unique supporter(s) · /sage for studio totals", inline=False
+    )
+    await reply(i, e)
 
 
 @tree.error
