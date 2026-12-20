@@ -24,14 +24,22 @@ def workers(env):
     yuki = {k: v for k, v in env.items() if k.startswith(("YUKI_", "AI_"))}
     token = env["DISCORD_TOKEN"].strip()
     yield "bot.py", {**common, **yuki, "DISCORD_TOKEN": token}
-    other = env.get("ATLAS_TOKEN", "").strip()
-    if other and other == token:
-        print(
-            "Atlas disabled • ATLAS_TOKEN must belong to a different Discord application.", flush=True
-        )
-    elif other:
-        atlas = {k: v for k, v in env.items() if k.startswith("ATLAS_")}
-        yield "atlas.py", {**common, **atlas, "ATLAS_TOKEN": other}
+    seen = {token}
+    for role in ("atlas", "nova", "mira", "echo", "sage"):
+        prefix = role.upper() + "_"
+        other = env.get(prefix + "TOKEN", "").strip()
+        if not other:
+            continue
+        if other in seen:
+            print(
+                f"{role.title()} disabled • duplicate token. Use a separate Discord application.",
+                flush=True,
+            )
+            continue
+        seen.add(other)
+        settings = {k: v for k, v in env.items() if k.startswith(prefix)}
+        path = "atlas.py" if role == "atlas" else "crew.py"
+        yield path, {**common, **settings, prefix + "TOKEN": other, "STUDIO_ROLE": role}
 
 
 async def supervise(path, env, stop):
@@ -53,7 +61,7 @@ async def supervise(path, env, stop):
         if asyncio.get_running_loop().time() - started > 300:
             delay = 15
         print(
-            f"{path} stopped. Retrying in {delay}s. Check bot token, server installation and intents.",
+            f"{env.get('STUDIO_ROLE', 'yuki')} stopped. Retrying in {delay}s. Check bot token, server installation and intents.",
             flush=True,
         )
         await asyncio.sleep(delay)

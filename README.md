@@ -1,6 +1,56 @@
-# Yuki 3.1 and Atlas • You Asked For This!
+# You Asked For This! • Discord studio
 
-Yuki handles community operations. Atlas is a separate Discord application, bot account and Python process. The default Railway launcher starts Yuki alone until you add ATLAS_TOKEN. Both use the existing server and SQLite volume. They share a host and database, so deployment restarts both and this is not a security boundary. Neither bot can publish games.
+Yuki, Atlas, Nova, Mira, Echo and Sage each have a Discord application, profile, command list and Python process. One Railway service runs the launcher. The bots share the server, deployment and SQLite volume. Credential filtering limits accidental mixing but the shared host and database are not a security boundary. Existing tickets, votes, settings and Atlas drafts stay intact. Updating the service restarts the enabled bots together.
+
+## Add Nova, Mira, Echo and Sage from Android
+
+**Already running Yuki and Atlas?** Keep both tokens and the existing database. Merge this update and use the current Railway service. No second volume, custom domain or new repository is needed. Check that a custom start command, if set, runs `python launch.py`.
+
+1. In the [Discord Developer Portal](https://discord.com/developers/applications) create one new application per row below. On **Bot** give each one its name and icon. Turn off Requires OAuth2 Code Grant and leave all three privileged intents off. Each uses slash commands only.
+2. Generate each bot token under **Bot**. Store it securely. Never put tokens in chat, commits, issues, screenshots or support requests. Rotate a token if exposed.
+3. On **Installation** select Guild Install and Discord Provided Link. For Guild Install use `bot` and `applications.commands`. Grant View Channels, Send Messages, Embed Links and Attach Files. No Administrator, role management, server management or voice access is needed. Save, open each install link and add each bot to the same server as Yuki.
+4. Use any channel shared with that bot. For a private workspace, grant only the individual bot access to the appropriate text channel under Management. Keep @everyone denied. Avoid granting the whole AI Developer role or syncing the category just for a single bot. Yuki’s setup preview may flag those customised rooms for manual review.
+5. In the existing Railway service’s **Variables**, add each token under its own key. Enter raw values without quotes or a Bot prefix. Deploy together or individually. Duplicate tokens are skipped. Omit a key to leave that worker offline. More workers consume additional memory, so monitor Railway usage after deployment.
+6. Check Railway logs for one online line per configured bot. Try each home command as OWNER_ID. The new specialist commands, menus, downloads and forms are owner-only, and responses are private. No extra payment or AI key is required for the local tools.
+
+| Discord name | Railway token | Suggested room | Home command |
+| --- | --- | --- | --- |
+| Nova | NOVA_TOKEN | development-queue | /nova |
+| Mira | MIRA_TOKEN | bot-controls | /mira |
+| Echo | ECHO_TOKEN | critical-bugs | /echo |
+| Sage | SAGE_TOKEN | daily-reports | /sage |
+
+## First handoff
+
+1. Submit **Giant microwave** as an enemy with Yuki’s /submit_ticket. Accept it using /queue. Use its actual ticket number in place of 7. No Atlas installation is required for the four desks to see an accepted ticket.
+2. Open **/nova ticket:7**. The orange card lists scope, dependencies and QA. Download the handoff JSON and optional Luau starter for a private Studio project. The generic server ModuleScript handles lifecycle, timeout and cleanup. Implement the objective and server-side validation separately. A timer must call Stop on expiry if no completion attempt occurs.
+3. Use **/mira_design** with ticket 7, creature, hazard, and “Toaster feet and a flickering warning light”. Mira keeps one current design per ticket. Her pink card gives a palette, pivot, animation suggestions and a triangle target. Download the JSON and optional Python palette script. Review it before using Blender’s Scripting workspace. It creates four named materials without applying them to a model or editing existing materials.
+4. Once a real test build exists, use **/nova_build** with ticket, a unique build label and the changes. This marks the Atlas job testing. It never builds or deploys code.
+5. Open **/echo ticket:7**. Put the optional Studio test Script beside Nova’s Contract_7 ModuleScript in a private Studio project and run Play. This checks only the starter lifecycle. Use the dropdown and form or /echo_check to record the six actual checks, outcomes and evidence. A new revision starts with no passes. Only the latest observation per case per build is stored. Current-build reports can be exported. No test status automatically publishes a game.
+6. **/sage** counts live ticket support and workflow states from SQLite. **/sage_log** adds one batch of manual playtest totals. Use a unique anonymous label and non-overlapping groups of runs. Completed means objective met, extracted means at least one player returned. Each divides by total starts. See /sage_batches for the latest ten or /sage_remove to correct a mistake. CSV exports include aggregate counts only. No Roblox analytics are connected.
+7. **/crew ticket:7** in Atlas shows the combined status. A role’s actual activity is reflected in the shared data even if that bot is offline. Use /task to change release tracking manually.
+
+Use the Guide button on each desk. Ticket pickers list the 25 newest active tickets. Enter an older ID directly. Reopen a dashboard when its 10-minute buttons expire or after a deployment. If no tickets appear, verify GUILD_ID, DB_PATH and the acceptance decision.
+
+## Optional advice
+
+Each specialist has a different AI instruction and budget. Use /nova_ask, /mira_ask, /echo_ask or /sage_ask. Only the owner’s question is sent with a fixed role description. Include any useful non-sensitive context yourself. The optional ticket argument saves the latest Q&A for that specialist against an active ticket. Sage handles aggregate questions only. Saved advice can appear in private downloads. No provider can run tools, publish changes, or mark tests as passed.
+
+| Bot | HTTPS chat completions endpoint | Secret | Model | Optional requests per UTC day |
+| --- | --- | --- | --- | --- |
+| Nova | NOVA_AI_URL | NOVA_AI_KEY | NOVA_AI_MODEL | NOVA_AI_DAILY_LIMIT |
+| Mira | MIRA_AI_URL | MIRA_AI_KEY | MIRA_AI_MODEL | MIRA_AI_DAILY_LIMIT |
+| Echo | ECHO_AI_URL | ECHO_AI_KEY | ECHO_AI_MODEL | ECHO_AI_DAILY_LIMIT |
+| Sage | SAGE_AI_URL | SAGE_AI_KEY | SAGE_AI_MODEL | SAGE_AI_DAILY_LIMIT |
+
+Use a trusted provider supporting Bearer auth, messages, max_tokens and choices[0].message.content. No inheritance of other bots’ keys. Each configured role defaults to 50 attempts per UTC day. Set provider-side spending caps. The desks are for preparation and review. Live Studio, Blender, Codex and analytics integrations are separate future work.
+
+## Troubleshooting
+
+- No commands from one bot? Check the named worker’s logs, installation in GUILD_ID, and channel access. A Discord 403 during command sync can mean a missing server installation. Check for duplicate tokens. Remove just the affected variable and redeploy to disable its worker.
+- No /crew on Atlas? Check that Railway is running the newest main commit, including workflows.py, and ATLAS_TOKEN is set.
+- Preserve /data and its backups. Stored asset notes, builds, observations and batches remain until removed by the owner. Do not use personal information in evidence or filenames.
+- Existing team members can use Yuki’s community tools as before. No extra bot gets management voice permissions.
 
 ## Update Yuki alone
 
