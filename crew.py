@@ -373,7 +373,7 @@ class Specialist(discord.Client):
                     i,
                     self.card(
                         "AI is optional",
-                        f"Set `{self.prefix}AI_URL`, `{self.prefix}AI_KEY` and `{self.prefix}AI_MODEL` in Railway. /{role} already works.",
+                        f"Check Yuki’s `/budget` and STUDIO_OPENAI_KEY. Legacy only • {self.prefix}AI_KEY. /{role} already works.",
                     ),
                 )
             await i.response.defer(ephemeral=True, thinking=True)
@@ -388,7 +388,7 @@ class Specialist(discord.Client):
                     i,
                     self.card(
                         "No draft returned",
-                        "Check the provider settings and daily limit. No saved advice changed.",
+                        "Check Yuki’s `/budget` and the daily limit. No saved advice changed.",
                     ),
                 )
             if ticket:

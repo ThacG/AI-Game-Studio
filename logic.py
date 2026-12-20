@@ -6,6 +6,8 @@ def connect(path):
         state TEXT DEFAULT 'pending', UNIQUE(kind,norm));
     CREATE TABLE IF NOT EXISTS votes(ticket INTEGER, voter TEXT, UNIQUE(ticket,voter));
     """)
+    from ai_hub import migrate
+    migrate(db)
     return db
 
 def submit(db,kind,body,user):

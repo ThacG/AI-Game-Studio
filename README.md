@@ -1,4 +1,32 @@
-# You Asked For This! • Discord studio
+# AI Studio V4 • You Asked For This!
+
+## Activate from Discord on your phone
+
+1. Deploy main to the existing Railway service. Keep one replica, the same /data volume, database path, Discord variables and Dockerfile command `python launch.py`. Back up the volume before changing production. Check for Yuki 4.0 in logs. No new bot invitation, privileged intents or server setup required.
+2. As OWNER_ID, run Yuki’s private `/budget`. Inspect the six defaults for free. Until activated, tickets, votes, exports, task tracking, design templates and QA records still work.
+3. After claiming the [API credit benefit](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions), check the **remaining USD grant and expiry** in [API Billing](https://platform.openai.com/settings/organization/billing/overview). For grant-only use, avoid paid balances, auto-recharge and paid invoicing. Use a dedicated project in the linked organisation. Other projects may spend the same grant.
+4. Create a [project API key](https://platform.openai.com/api-keys) with Responses access. Enter it **only** in Railway as `STUDIO_OPENAI_KEY` and apply the deployment. The launcher shares this one secret with the six trusted workers. Each Discord token stays separate. No new AI URL or model variables needed.
+5. Use `/budget_start` with an amount no higher than the remaining grant (USD 1–500) and `expires` as YYYY-MM-DD. Choose a cutoff at 00:00 UTC on or before the actual expiration, within 32 days. Check the local time preview and tap **Activate this period**. The bot cannot read your provider balance. Active periods cannot be reset. Verify each renewal and repeat manually. Never re-enter the original amount if you have spent part of it.
+6. Try `/nova_ask` with “Give three server checks for a chicken pickup” and `/mira_ask` with “Design a supermarket dinosaur silhouette”. Review `/budget` after each. A key indicator only shows presence. The first successful call verifies access for that model. Check the provider dashboard for actual usage. No background AI tasks or automated deployment of game changes.
+
+| Bot | Default | Share | Usable on a $100 grant | First text command |
+| --- | --- | ---: | ---: | --- |
+| Yuki | GPT-6 Luna | 5% | $4.75 | /ask |
+| Atlas | GPT-6.2 Sol | 10% | $9.50 | /plan |
+| Nova | GPT-6.3 Astra | 40% | $38.00 | /nova_ask |
+| Mira | GPT-6.3 Astra | 30% | $28.50 | /mira_ask |
+| Echo | GPT-6.2 Sol | 10% | $9.50 | /echo_ask |
+| Sage | GPT-6 Luna | 5% | $4.75 | /sage_ask |
+
+### Controls and limits
+
+- `/budget action:pause` stops new OpenAI calls across all workers. In-flight work can finish. Use `resume` after checking billing. Pausing, restarting and changing models preserve spending. Select a supported alternative via `/ai_model` without restarting.
+- The ledger keeps 5% unallocated. It reserves against both limits in one SQLite transaction, then estimates cost from usage including reasoning tokens. It prices every input token conservatively at up to twice standard input cost, ignores cache discounts and rounds up to microdollars. Check [Luna](https://developers.openai.com/api/docs/models/gpt-6-luna), [Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) and [Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) before changing rates in ai_hub.py. This is a local guard, not a billing guarantee. No provider balance sync or automatic purchases. A database reset or restoring an older backup can lose spend records. Pause and reconcile before reactivating.
+- Maximum 1,600 output tokens, low reasoning effort, standard tier, text only. Input reservation uses UTF-8 size plus overhead. Timeouts, crashes and missing usage keep a hold through expiry. Credit exhaustion and unexpectedly large actual estimates pause the period. Known rejected requests still count toward daily limits. See Railway logs for the HTTP status. For 401 check the key, for 403/404 check project/model access, for 429 check limits and credits.
+- Calls reserving over $0.10 need `/budget_approve` for the matching owner-only role. Check `/budget`, approve and repeat the identical prompt within five minutes of submission. No automatic retry. A digest ties approval to that model and prompt. Yuki is capped at $0.10, others at $0.20. Shorten the prompt if blocked. Owner DM alerts at 50%, 75% and 90% are checked every 15 minutes and grouped by role and studio. Allow DMs or check the dashboard. The ledger stores usage metadata and approval digests, separate from existing saved chat and advice.
+- AI chat defaults to owner-only. After reviewing privacy notices, set `YUKI_PUBLIC_AI=1` for community /ask. Public channel replies also require YUKI_LISTEN and onboarded channels. OpenAI requests set store=false. Keep personal data and secrets out of all questions.
+- Optional local fallback is off. Only when a role share is too small for its next request, an owner-only bot can use your own trusted HTTPS Chat Completions endpoint. For Nova set `NOVA_LOCAL_FALLBACK=1`, `NOVA_LOCAL_URL` (full route), `NOVA_LOCAL_KEY` (separate secret) and `NOVA_LOCAL_MODEL`. Substitute the other owner-only prefixes as needed. Up to 10 fallback attempts per role per UTC day. No Yuki forwarding. Only use a server you control with no paid upstream. Its costs are outside this ledger.
+- `STUDIO_AI_MODE` defaults to `openai`. Set `off` to disable all model requests. Only explicitly selecting `legacy` enables old AI_URL/AI_KEY/AI_MODEL settings below, bypassing V4 dollar controls. Never select legacy for grant-only use. Existing per-bot AI_DAILY_LIMIT settings still apply to OpenAI requests, default 50 each per UTC day.
 
 Yuki, Atlas, Nova, Mira, Echo and Sage each have a Discord application, profile, command list and Python process. One Railway service runs the launcher. The bots share the server, deployment and SQLite volume. Credential filtering limits accidental mixing but the shared host and database are not a security boundary. Existing tickets, votes, settings and Atlas drafts stay intact. Updating the service restarts the enabled bots together.
 
@@ -36,9 +64,11 @@ Set `YUKI_TOKEN` for Yuki on the existing service before deploying this version.
 
 Use the Guide button on each desk. Ticket pickers list the 25 newest active tickets. Enter an older ID directly. Reopen a dashboard when its 10-minute buttons expire or after a deployment. If no tickets appear, verify GUILD_ID, DB_PATH and the acceptance decision.
 
-## Optional advice
+## Specialist advice
 
 Each specialist has a different AI instruction and budget. Use /nova_ask, /mira_ask, /echo_ask or /sage_ask. Only the owner’s question is sent with a fixed role description. Include any useful non-sensitive context yourself. The optional ticket argument saves the latest Q&A for that specialist against an active ticket. Sage handles aggregate questions only. Saved advice can appear in private downloads. No provider can run tools, publish changes, or mark tests as passed.
+
+### Legacy mode only
 
 | Bot | HTTPS chat completions endpoint | Secret | Model | Optional requests per UTC day |
 | --- | --- | --- | --- | --- |
@@ -58,7 +88,7 @@ Use a trusted provider supporting Bearer auth, messages, max_tokens and choices[
 
 ## Update Yuki alone
 
-Merge this release, keeping the current Railway service and settings. No new variables needed. Look for **StudioRelay online • Yuki 3.1** and run /yuki. After a successful guild command sync the four planning commands are removed from Yuki. Run /onboard again if old panels still describe Atlas as part of Yuki. Existing tickets, roles, rooms and task drafts remain intact.
+Merge this release, keeping the current Railway service and settings. No new variables needed. Look for **StudioRelay online • Yuki 4.0** and run /yuki. After a successful guild command sync the four planning commands are removed from Yuki. Run /onboard again if old panels still describe Atlas as part of Yuki. Existing tickets, roles, rooms and task drafts remain intact.
 
 ## Add Atlas later from a phone
 
@@ -70,12 +100,12 @@ Merge this release, keeping the current Railway service and settings. No new var
 
 ### Optional Atlas settings
 
-No paid AI is required for ranking, status edits or basic task exports. For /plan and /task draft set ATLAS_AI_URL (full HTTPS chat completions endpoint), ATLAS_AI_KEY and ATLAS_AI_MODEL. ATLAS_AI_DAILY_LIMIT defaults to 50 per UTC date. Atlas never falls back to Yuki's provider settings. Set ATLAS_DAILY=1 only if you want optional owner DMs.
+No paid AI is required for ranking, status edits or basic task exports. Only in legacy mode, for /plan and /task draft set ATLAS_AI_URL (full HTTPS chat completions endpoint), ATLAS_AI_KEY and ATLAS_AI_MODEL. ATLAS_AI_DAILY_LIMIT defaults to 50 per UTC date. Atlas never falls back to Yuki's provider settings. Set ATLAS_DAILY=1 only if you want optional owner DMs.
 
 ## Server setup on your phone
 
 1. Keep the service, Discord application and SQLite volume. Back up /data first. Keep YUKI_TOKEN, GUILD_ID, OWNER_ID and DB_PATH=/data/relay.db. OWNER_ID must be the actual Discord server owner's user ID for provisioning. Never paste credentials into Discord or GitHub.
-2. Merge this release and check Railway's active deployment for **StudioRelay online • Yuki 3.1**. If auto-deploy is disabled, deploy the latest main commit. No new variables are required for server setup. The migration adds SQLite tables and an index. Old tickets and votes stay in place.
+2. Merge this release and check Railway's active deployment for **StudioRelay online • Yuki 4.0**. If auto-deploy is disabled, deploy the latest main commit. No new variables are required for server setup. The migration adds SQLite tables and an index. Old tickets and votes stay in place.
 3. In Discord server settings give Yuki Manage Channels, Manage Roles, View Channels, Send Messages, Embed Links, Read Message History, Attach Files, Connect and Speak. For fresh read-only sections also allow Create Public Threads, Create Private Threads and Send Messages in Threads during setup. No Administrator. Position Yuki above the two alert roles and below privileged staff roles where possible.
 4. Run /setup_server. Check the preview and the members of Founder, Moderator and Alpha Tester before confirming. The two new alert roles should be created by Yuki. Existing alert roles are never adopted by name. Rename a conflicting manual role if needed. Rerun after a partial failure. Review skipped names manually. Existing channels, including insecure ones, are never automatically repaired or moved.
 5. Use Discord’s role preview or a normal test account to check the voice matrix below. Do not sync restricted rooms with their parent category. Assign staff and tester roles manually. Remove Manage Channels after setup. Keep Manage Roles for alert buttons.
@@ -99,11 +129,11 @@ Enable corresponding privileged intents under Discord Developer Portal → Bot b
 | Variable | Effect |
 | --- | --- |
 | YUKI_WELCOME=1 | Needs Server Members Intent. Greets humans joining after the welcome panel is registered. |
-| YUKI_LISTEN=1 | Needs Message Content Intent. After /onboard, six submission rooms use local text rules and talk-to-yuki uses public AI replies when configured. |
+| YUKI_LISTEN=1 | Needs Message Content Intent. After /onboard, six submission rooms use local text rules and talk-to-yuki requires YUKI_PUBLIC_AI=1 for public AI replies. |
 | ATLAS_DAILY=1 | Once per UTC date send the owner a private priority report. First attempt on startup, then check every 15 minutes. Allow DMs. |
-| AI_URL | Trusted HTTPS endpoint including the full chat completions route |
-| AI_KEY | Provider bearer key stored only in Railway |
-| AI_MODEL | Model ID supporting messages and max_tokens |
+| AI_URL (legacy only) | Trusted HTTPS endpoint including the full chat completions route |
+| AI_KEY (legacy only) | Provider bearer key stored only in Railway |
+| AI_MODEL (legacy only) | Model ID supporting messages and max_tokens |
 | AI_DAILY_LIMIT | Yuki daily request ceiling in UTC. Default 50. Failed requests count. Set 0 to disable. Set a provider spend cap separately. |
 
 Automatic capture applies to suggestions, enemy-ideas, location-ideas, contract-ideas, modifier-ideas and bug-reports only. It ignores bots, webhooks, attachments, other channels and messages outside 3 words to 250 characters. Suggestions need a cue such as “add” or “what if”. One message per person per 10 seconds across the listener. Use /submit_ticket for guaranteed manual submission. Auto-detection is heuristic and can miss or misclassify messages. Similarity hints never silently merge distinct ideas.

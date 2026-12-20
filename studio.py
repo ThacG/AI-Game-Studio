@@ -7,6 +7,9 @@ import time
 from difflib import SequenceMatcher
 from typing import Literal
 import aiohttp
+import ai_hub
+import budget as controls
+from ai_hub import configured
 import discord
 from discord import app_commands
 from discord.ext import tasks
@@ -93,16 +96,10 @@ def related(db, num, kind, body):
     return " · ".join(f"#{tid} ({score:.0%})" for score, tid in sorted(out, reverse=True)[:3])
 
 
-def configured(prefix=""):
-    return os.getenv(prefix + "AI_URL", "").startswith("https://") and all(
-        os.getenv(prefix + k) for k in ("AI_KEY", "AI_MODEL")
-    )
-
-
 def offline():
     return b.card(
         "❄️ Taking a break",
-        "AI is unavailable or the daily limit was reached. Tickets still work. The owner can check `/status`.",
+        "AI is unavailable or the daily limit was reached. Tickets still work. The owner can check `/budget`.",
         b.GOLD,
     )
 
@@ -112,14 +109,15 @@ def take_budget(db, prefix=""):
     k = prefix + "calls:" + today
     n = int(read(db, k) or 0)
     cap = os.getenv(prefix + "AI_DAILY_LIMIT", "50")
-    if not cap.isdecimal() or n >= int(cap):
+    if not cap.isdecimal() or len(cap)>6 or n >= int(cap):
         return False
     save(db, k, n + 1)
     return True
 
 
 async def generate(system, prompt, context=(), *, database=None, prefix=""):
-    if not configured(prefix) or not take_budget(database if database is not None else b.db, prefix):
+    db = database if database is not None else b.db
+    if not configured(prefix):
         return None
     messages = [{"role": "system", "content": system}]
     for question, answer in context:
@@ -127,6 +125,10 @@ async def generate(system, prompt, context=(), *, database=None, prefix=""):
             [{"role": "user", "content": question}, {"role": "assistant", "content": answer}]
         )
     messages.append({"role": "user", "content": prompt})
+    if ai_hub.mode() == "openai":
+        return await ai_hub.respond(db, prefix, messages)
+    if not take_budget(db, prefix):
+        return None
     payload = dict(model=os.environ[prefix + "AI_MODEL"], messages=messages, max_tokens=500)
     try:
         async with asyncio.timeout(45), AI_LOCK, aiohttp.ClientSession() as s:
@@ -355,6 +357,7 @@ class PublishVote(discord.ui.View):
 @tasks.loop(minutes=15)
 async def housekeeping():
     refresh(b.db)
+    await controls.notify(b)
 
 
 @housekeeping.before_loop
@@ -383,10 +386,15 @@ def detect(text, slug):
     return FEEDS.get(slug)
 
 
+def community_ai():
+    return os.getenv("YUKI_PUBLIC_AI") == "1"
+
+
 def register(app):
     global b
     b = app
     migrate(b.db)
+    controls.register(b)
     tree = b.tree
     guild = b.guild
 
@@ -425,7 +433,7 @@ def register(app):
             last.clear()
         last[uid] = now
         if slug == "talk-to-yuki":
-            if not configured():
+            if not configured() or not community_ai():
                 return
             msg = await generate(PERSONA, m.content[:500])
             if msg:
@@ -448,7 +456,7 @@ def register(app):
                 "Publish the studio guide?",
                 "Post or update one panel per matching channel. Existing member posts stay in place.\n\n"
                 + ", ".join(PANELS)
-                + "\n\nWith YUKI_LISTEN enabled this also activates feedback collection and public AI chat in the named channels. See /status.",
+                + "\n\nWith YUKI_LISTEN enabled this also activates feedback collection and public AI chat if YUKI_PUBLIC_AI=1. See /status.",
             ),
             Onboard(timeout=180),
         )
@@ -466,7 +474,8 @@ def register(app):
         if not b.authorised(i):
             return await b.denied(i)
         flags = {
-            "AI configured": configured(),
+            "AI credentials configured": configured(),
+            "Public AI access": community_ai(),
             "Message listener": b.intents.message_content,
             "Join greetings": b.intents.members,
             "Manage Roles": i.guild.me.guild_permissions.manage_roles,
@@ -474,9 +483,9 @@ def register(app):
         await b.reply(
             i,
             b.card(
-                "❄️ Yuki 3 • Systems",
+                "❄️ Yuki 4 • Systems",
                 "\n".join(("🟢 " if v else "⚪ ") + k for k, v in flags.items())
-                + f"\nPanels registered • {sum(bool(read(b.db,'feed:'+s)) for s in PANELS)}/{len(PANELS)}\nAI calls attempted today (UTC) • {read(b.db,'calls:'+time.strftime('%Y-%m-%d',time.gmtime())) or '0'}",
+                + f"\nPanels registered • {sum(bool(read(b.db,'feed:'+s)) for s in PANELS)}/{len(PANELS)}\nOpenAI spend and controls • `/budget`",
             ),
         )
 
@@ -487,6 +496,10 @@ def register(app):
     @app_commands.checks.cooldown(4, 60)
     async def ask(i: discord.Interaction, question: app_commands.Range[str, 1, 500]):
         await i.response.defer(ephemeral=True, thinking=True)
+        if not community_ai() and not b.authorised(i):
+            return await b.reply(
+                i, b.card("Private testing", "AI chat is currently owner-only. Use /submit_ticket for ideas and bugs.")
+            )
         uid = str(i.user.id)
         before = read(b.db, "forget:" + uid)
         msg = await generate(PERSONA, question, recall(b.db, uid))

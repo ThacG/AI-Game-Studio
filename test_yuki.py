@@ -140,7 +140,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         await v.change(interaction, state="accepted")
         self.assertEqual(interaction.response.edit_message.await_args.kwargs["embed"].description, "A")
         self.assertEqual(b.QueueView("accepted").render()[0].description, "B")
-        self.assertEqual(len([cmd.to_dict(b.tree) for cmd in b.tree.get_commands(guild=b.guild)]), 12)
+        self.assertEqual(len([cmd.to_dict(b.tree) for cmd in b.tree.get_commands(guild=b.guild)]), 16)
 
     async def test_existing_v2(self):
         s = Server()
@@ -263,7 +263,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
     async def test_independent_ai(self):
         with patch.dict(
             os.environ,
-            {"AI_URL": "https://example.invalid", "AI_KEY": "foo", "AI_MODEL": "bar"},
+            {"STUDIO_AI_MODE": "legacy", "AI_URL": "https://example.invalid", "AI_KEY": "foo", "AI_MODEL": "bar"},
             clear=True,
         ):
             self.assertTrue(b.studio.configured())

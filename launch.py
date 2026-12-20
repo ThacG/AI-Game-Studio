@@ -14,6 +14,8 @@ SHARED = {
     "GUILD_ID",
     "OWNER_ID",
     "DB_PATH",
+    "STUDIO_OPENAI_KEY",
+    "STUDIO_AI_MODE",
     "SSL_CERT_FILE",
     "SSL_CERT_DIR",
 }

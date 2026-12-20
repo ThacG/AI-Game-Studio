@@ -80,7 +80,7 @@ async def denied(i):
 def offline():
     return card(
         "AI drafting unavailable",
-        "Check ATLAS_AI_URL, ATLAS_AI_KEY, ATLAS_AI_MODEL and the daily limit. Manual tracking still works.",
+        "Check Yuki’s `/budget`, Railway and the daily limit. Manual tracking still works.",
     )
 
 

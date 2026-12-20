@@ -59,7 +59,7 @@ class Client(discord.Client):
         await tree.sync(guild=guild)
 
     async def on_ready(self):
-        print("StudioRelay online • Yuki 3.1", flush=True)
+        print("StudioRelay online • Yuki 4.0", flush=True)
 
 
 intents = discord.Intents.none()
@@ -114,14 +114,14 @@ async def yuki(i: discord.Interaction):
         inline=False,
     )
     e.add_field(
-        name="❄️ Yuki 3",
+        name="❄️ Yuki 4",
         value="`/ask` Private AI chat · `/forget` Clear memory\n`/my_tickets` Your votes and requests · `/alerts` Notification roles",
         inline=False,
     )
     if authorised(i):
         e.add_field(
             name="📌 Studio",
-            value="`/onboard` Publish panels · `/status` Check settings\n`/poll` Publish a vote",
+            value="`/onboard` Publish panels · `/status` Settings · `/budget` AI costs\n`/poll` Publish a vote",
             inline=False,
         )
         e.add_field(
