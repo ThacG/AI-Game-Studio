@@ -204,7 +204,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
     async def test_distinct_bots(self):
         yuki = {cmd.name for cmd in b.tree.get_commands(guild=b.guild)}
         atlas = {cmd.to_dict(a.tree)["name"] for cmd in a.tree.get_commands(guild=a.guild)}
-        self.assertEqual(atlas, {"atlas", "task", "brief", "plan"})
+        self.assertEqual(atlas, {"atlas", "task", "brief", "plan", "crew"})
         self.assertFalse(yuki & atlas)
         self.assertIsNot(b.client, a.client)
         self.assertEqual(a.client.intents.value, 0)
