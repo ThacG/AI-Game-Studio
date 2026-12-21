@@ -2,11 +2,36 @@
 
 import asyncio, discord, json, time, os, hashlib, sqlite3, re
 from pathlib import Path
+from bisect import bisect_right
 
 # Index zero is the start of level 1. Each next threshold adds the full cost.
-LEVEL_STARTS = [0]
+OLD_STARTS = [0]
 for n in range(99):
-    LEVEL_STARTS.append(LEVEL_STARTS[-1] + 100 + 10 * n + n * n // 4)
+    OLD_STARTS.append(OLD_STARTS[-1] + 100 + 10 * n + n * n // 4)
+
+
+def level_start(level):
+    """Sum the first level-1 costs of 100 + 20n + 3n² with integer arithmetic."""
+    n = level - 1
+    return 100 * n + 10 * n * (n - 1) + n * (n - 1) * (2 * n - 1) // 2
+
+
+def level_for(points):
+    low, high = 1, 2
+    while level_start(high) <= points:
+        low, high = high, high * 2
+    while high - low > 1:
+        mid = (high + low) // 2
+        if level_start(mid) <= points:
+            low = mid
+        else:
+            high = mid
+    return low
+
+
+def upgrade_total(total):
+    level = bisect_right(OLD_STARTS, total)
+    return level_start(level) + total - OLD_STARTS[level - 1]
 
 
 def migrate(d):
@@ -20,7 +45,6 @@ def migrate(d):
  CREATE TABLE IF NOT EXISTS incidents(id INTEGER PRIMARY KEY,kind TEXT,uid INTEGER,channel INTEGER,at INTEGER);
  CREATE INDEX IF NOT EXISTS incident_time ON incidents(at);
  CREATE TABLE IF NOT EXISTS requests(id INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT,actor INTEGER,body TEXT,at INTEGER,state TEXT DEFAULT 'pending',result TEXT);
- CREATE TABLE IF NOT EXISTS chat_daily(uid INTEGER PRIMARY KEY,day INTEGER,awards INTEGER);
  CREATE TABLE IF NOT EXISTS chat_levels(uid INTEGER PRIMARY KEY,total INTEGER,last INTEGER,hashes TEXT);
  CREATE TABLE IF NOT EXISTS xp(uid INTEGER,source TEXT,points INTEGER,at INTEGER,PRIMARY KEY(uid,source));
  CREATE TABLE IF NOT EXISTS creators(n INTEGER PRIMARY KEY,uid INTEGER);
@@ -38,10 +62,14 @@ def migrate(d):
             d.create_function(
                 "level_credit",
                 1,
-                lambda total: LEVEL_STARTS[min(total // 100, 99)] - min(total // 100, 99) * 100,
+                lambda total: OLD_STARTS[min(total // 100, 99)] - min(total // 100, 99) * 100,
             )
             d.execute("UPDATE chat_levels SET total=total+level_credit(total) WHERE total>=200")
             d.create_function("level_credit", 1, None)
+        if d.execute("INSERT OR IGNORE INTO v7 VALUES('progressive-xp-v2','1')").rowcount:
+            d.create_function("upgrade_total", 1, upgrade_total)
+            d.execute("UPDATE chat_levels SET total=upgrade_total(total) WHERE total>=210")
+            d.create_function("upgrade_total", 1, None)
 
 
 def get(d, k, default=""):

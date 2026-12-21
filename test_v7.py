@@ -163,17 +163,17 @@ class Checks(unittest.IsolatedAsyncioTestCase):
             c.id = 73
             await b.client.on_message(m)
             self.assertEqual(community.score(self.d, 55), 5)
-            self.d.execute("UPDATE chat_levels SET last=0,total=462")
+            self.d.execute("UPDATE chat_levels SET last=0,total=561")
             self.d.commit()
             await b.client.on_message(m)
-            self.assertEqual(community.score(self.d, 55), 471)
+            self.assertEqual(community.score(self.d, 55), 570)
             self.assertEqual(sync.await_count, 2)
             c.id = 74
             self.assertIn("no XP", community.xp_status(b, c, 55))
 
     def test_progressive_levels(self):
-        starts = v.LEVEL_STARTS
-        self.assertEqual(starts[-1], 138035)
+        starts = [v.level_start(level) for level in range(1, 101)]
+        self.assertEqual(starts[-1], 1062567)
         costs = [b - a for a, b in zip(starts, starts[1:])]
         self.assertTrue(all(b > a for a, b in zip(costs, costs[1:])))
         for level, total in enumerate(starts, 1):
@@ -185,31 +185,45 @@ class Checks(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(community.activity(self.d, 88, "abcdefghijklmnopqrst", 100), 10)
         card = community.profile(self.d, 88)
         self.assertIn("Level 2", card)
-        self.assertIn("9 / 110 XP", card)
-        self.assertIn("101 XP to Level 3", card)
+        self.assertIn("9 / 123 XP", card)
+        self.assertIn("114 XP to Level 3", card)
 
     def test_legacy_xp_conversion(self):
         with self.d:
-            self.d.execute("DELETE FROM v7 WHERE k='progressive-xp-v1'")
+            self.d.execute("DELETE FROM v7 WHERE k IN ('progressive-xp-v1','progressive-xp-v2')")
             self.d.execute("INSERT INTO chat_levels VALUES(88,409,321,'abc')")
         for _ in range(2):
             v.migrate(self.d)
             self.assertEqual(
-                self.d.execute("SELECT total,last,hashes FROM chat_levels").fetchone(), (472, 321, "abc")
+                self.d.execute("SELECT total,last,hashes FROM chat_levels").fetchone(), (571, 321, "abc")
             )
 
-    def test_daily_xp_limit(self):
-        midnight = 16 * 3600
-        for n in range(150):
-            self.assertEqual(
-                community.activity(self.d, 88, "hello" + chr(97 + n % 26), midnight - 150 * 60 - 30 + n * 60),
-                6,
-            )
-        self.assertFalse(community.activity(self.d, 88, "next message", midnight - 30))
-        self.assertTrue(community.activity(self.d, 55, "next message", midnight - 30))
-        self.assertFalse(community.activity(self.d, 55, "too soon", midnight))
-        self.assertTrue(community.activity(self.d, 88, "next message", midnight))
-        self.assertEqual(community.score(self.d, 88), 907)
+    def test_progressive_migration(self):
+        with self.d:
+            self.d.execute("DELETE FROM v7 WHERE k='progressive-xp-v2'")
+            self.d.execute("INSERT INTO chat_levels VALUES(88,472,321,'abc')")
+            self.d.execute("INSERT INTO chat_levels VALUES(89,138045,321,'abc')")
+        for _ in range(2):
+            v.migrate(self.d)
+            self.assertEqual(community.score(self.d, 88), 571)
+            self.assertEqual(community.score(self.d, 89), 1062577)
+
+    def test_no_daily_limit(self):
+        for n in range(300):
+            self.assertEqual(community.activity(self.d, 88, "hello" + chr(97 + n % 26), 60 * n + 60), 6)
+        self.assertFalse(community.activity(self.d, 88, "too soon", 18001))
+        self.assertEqual(community.score(self.d, 88), 1800)
+
+    def test_past_last_role(self):
+        self.d.execute("INSERT INTO chat_levels VALUES(88,?,0,'')", (v.level_start(101) - 1,))
+        self.d.commit()
+        self.assertEqual(community.activity(self.d, 88, "abcdefghijklmnopqrst", 100), 10)
+        self.assertEqual(community.rank(community.score(self.d, 88)), (101, 100))
+        card = community.profile(self.d, 88)
+        self.assertIn("Elevator Legend", card)
+        self.assertIn("9 / 32,100 XP", card)
+        self.assertIn("XP to Level 102", card)
+        self.assertEqual(community.rank(v.level_start(1000000)), (1000000, 100))
 
     def test_xp_scaling(self):
         for uid, (text, points) in enumerate(
@@ -335,8 +349,8 @@ class Checks(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(community.score(self.d, 1), 0)
         self.assertNotIn("<@1>", community.leaders(self.d))
         self.assertIn("Inventor", community.profile(self.d, 1))
-        self.assertEqual(community.rank(463), (5, 5))
-        self.assertEqual(community.rank(138035), (100, 100))
+        self.assertEqual(community.rank(562), (5, 5))
+        self.assertEqual(community.rank(1062567), (100, 100))
 
     def test_private_export(self):
         data = service.render(42, [("<img>", "2026", "<script>hello</script>&")])
