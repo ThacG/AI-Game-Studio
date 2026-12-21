@@ -27,6 +27,7 @@ SHARED = {
 def workers(env):
     common = {k: v for k, v in env.items() if k in SHARED}
     yuki = {k: v for k, v in env.items() if k.startswith(("YUKI_", "AI_"))}
+    yuki.update({k: env[k] for k in ("STUDIO_BRIDGE_SECRET", "PORT") if k in env})
     token = env["YUKI_TOKEN"].strip()
     yield "bot.py", {**common, **yuki, "YUKI_TOKEN": token}
     seen = {token}

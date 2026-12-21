@@ -58,6 +58,13 @@ lock = service.lock
 class Client(discord.Client):
     async def setup_hook(self):
         studio.start(self)
+        if os.getenv("STUDIO_BRIDGE_SECRET"):
+            try:
+                import web_portal
+
+                await web_portal.start(sys.modules[__name__])
+            except Exception as exc:
+                print("Web bridge disabled", type(exc).__name__, flush=True)
         self.add_view(service.Panel())
         self.add_view(service.Controls())
         self.add_view(service.ClosedActions())
