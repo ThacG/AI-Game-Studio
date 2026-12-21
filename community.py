@@ -1,10 +1,22 @@
 """Community progression, released contributions and publishable notes."""
 
+from bisect import bisect_right
 import discord, re, json, unicodedata, hashlib
 from typing import Literal
 from discord import app_commands as ac
 import v7core as v
 import studio, ai_hub
+
+DAILY_AWARDS = 150
+
+
+def singapore_day(stamp):
+    return (stamp + 8 * 3600) // 86400
+
+
+def awards_today(d, user, day):
+    row = d.execute("SELECT awards FROM chat_daily WHERE uid=? AND day=?", (user, day)).fetchone()
+    return row[0] if row else 0
 
 
 def score(d, uid):
@@ -38,6 +50,11 @@ def activity(d, user, raw, stamp):
         total, last, history = previous or (0, -60, "")
         if stamp - last < 60 or digest in history.split():
             return False
+        day = singapore_day(stamp)
+        count = awards_today(d, user, day)
+        if count >= DAILY_AWARDS:
+            return False
+        d.execute("INSERT OR REPLACE INTO chat_daily VALUES(?,?,?)", (user, day, count + 1))
         d.execute(
             "INSERT OR REPLACE INTO chat_levels VALUES(?,?,?,?)",
             (user, total + points, stamp, " ".join([digest, *history.split()[:9]])),
@@ -51,7 +68,7 @@ def badge(d, uid, source):
 
 
 def rank(points):
-    level = min(100, 1 + points // 100)
+    level = bisect_right(v.LEVEL_STARTS, points)
     return level, max(n for n in v.LEVELS if n <= level)
 
 
@@ -100,6 +117,8 @@ def xp_status(b, channel, user):
         return "Enable Message Content Intent for Yuki and set YUKI_XP=1 in Railway."
     if not v.watched(d, channel):
         return "This room earns no XP. Try a monitored public room such as #general."
+    if awards_today(d, user, singapore_day(v.now())) >= DAILY_AWARDS:
+        return "Daily limit reached. Awards resume at midnight Singapore time."
     row = d.execute("SELECT last FROM chat_levels WHERE uid=?", (user,)).fetchone()
     wait = row[0] + 60 - v.now() if row else 0
     if wait > 0:
@@ -110,6 +129,13 @@ def xp_status(b, channel, user):
 def profile(d, user):
     total = score(d, user)
     level, step = rank(total)
+    progress = "Maximum level"
+    if level < 100:
+        start, target = v.LEVEL_STARTS[level - 1 : level + 1]
+        progress = (
+            f"**{total-start:,} / {target-start:,} XP** this level · {target-total:,} XP to Level {level+1}"
+        )
+    count = awards_today(d, user, singapore_day(v.now()))
     medals = [
         label
         for key, label in [
@@ -123,8 +149,9 @@ def profile(d, user):
         if d.execute("SELECT 1 FROM xp WHERE uid=? AND source LIKE ?", (user, key + ":%")).fetchone()
     ]
     return (
-        f"Activity only • 5–10 XP once per minute • 5 XP for one letter, +1 per four letters up to 20. Badges grant no XP.\n<@{user}> • **{v.LEVELS[step]}**\nLevel {level} · {total} XP\n"
-        + ("Maximum level" if level == 100 else f"{100-total%100} XP to next level")
+        f"Activity only • 5–10 XP once per minute • 5 XP for one letter, +1 per four letters up to 20. Badges grant no XP.\n<@{user}> • **{v.LEVELS[step]}**\nLevel {level} · {total:,} total XP\n"
+        + progress
+        + f"\nToday • {count}/{DAILY_AWARDS} awards · Resets at midnight SGT"
         + "\n\n"
         + (" · ".join(medals) or "Earn badges with accepted ideas, playtests and events.")
     )
@@ -133,7 +160,7 @@ def profile(d, user):
 def leaders(d):
     return (
         "\n".join(
-            f"**{i}.** <@{u}> · {total} XP"
+            f"**{i}.** <@{u}> · Level {rank(total)[0]} · {total:,} XP"
             for i, (u, total) in enumerate(
                 d.execute("SELECT uid,total FROM chat_levels ORDER BY total DESC,uid LIMIT 15"), 1
             )

@@ -20,8 +20,11 @@ from logic import submit
 PANELS = {
     "employee-ranks": (
         "🏅 Employee ranks",
-        "Chat in eligible public rooms to earn **5–10 XP once per minute** across the server. Even one letter earns 5 XP. Earn another point at 4, 8, 12, 16 and 20 letters. Repeats, commands, links and attachments earn nothing. Each **100 XP** adds a level.\n\n"
-        + "\n".join(f"**Level {level}** · {name}" for level, name in v7core.LEVELS.items())
+        "Chat in eligible public rooms to earn **5–10 XP once per minute** across the server. Even one letter earns 5 XP. Earn another point at 4, 8, 12, 16 and 20 letters. Repeats, commands, links and attachments earn nothing. The first level costs **100 XP**. Each level costs more and leftover XP carries over. You can earn 150 awards per day, resetting at midnight Singapore time.\n\n"
+        + "\n".join(
+            f"**Level {level}** · {name} · {v7core.LEVEL_STARTS[level-1]:,} total XP"
+            for level, name in v7core.LEVELS.items()
+        )
         + "\n\nCheck your progress with `/rank` or see the top employees with `/leaderboard`. Ranks are cosmetic and grant no staff access.",
     ),
     "roles": (

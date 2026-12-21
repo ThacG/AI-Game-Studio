@@ -3,6 +3,11 @@
 import asyncio, discord, json, time, os, hashlib, sqlite3, re
 from pathlib import Path
 
+# Index zero is the start of level 1. Each next threshold adds the full cost.
+LEVEL_STARTS = [0]
+for n in range(99):
+    LEVEL_STARTS.append(LEVEL_STARTS[-1] + 100 + 10 * n + n * n // 4)
+
 
 def migrate(d):
     d.executescript("""
@@ -15,6 +20,7 @@ def migrate(d):
  CREATE TABLE IF NOT EXISTS incidents(id INTEGER PRIMARY KEY,kind TEXT,uid INTEGER,channel INTEGER,at INTEGER);
  CREATE INDEX IF NOT EXISTS incident_time ON incidents(at);
  CREATE TABLE IF NOT EXISTS requests(id INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT,actor INTEGER,body TEXT,at INTEGER,state TEXT DEFAULT 'pending',result TEXT);
+ CREATE TABLE IF NOT EXISTS chat_daily(uid INTEGER PRIMARY KEY,day INTEGER,awards INTEGER);
  CREATE TABLE IF NOT EXISTS chat_levels(uid INTEGER PRIMARY KEY,total INTEGER,last INTEGER,hashes TEXT);
  CREATE TABLE IF NOT EXISTS xp(uid INTEGER,source TEXT,points INTEGER,at INTEGER,PRIMARY KEY(uid,source));
  CREATE TABLE IF NOT EXISTS creators(n INTEGER PRIMARY KEY,uid INTEGER);
@@ -23,6 +29,19 @@ def migrate(d):
  CREATE TABLE IF NOT EXISTS notices(n INTEGER,uid INTEGER,stage TEXT,PRIMARY KEY(n,uid,stage));
  CREATE TABLE IF NOT EXISTS config(k TEXT PRIMARY KEY,v TEXT);
  """)
+
+    # All seven workers can start together. Claim and convert in the same transaction.
+    with d:
+        d.execute("BEGIN IMMEDIATE")
+        if d.execute("INSERT OR IGNORE INTO v7 VALUES('progressive-xp-v1','1')").rowcount:
+            # Preserve old level and exact within-level XP, including surplus at cap.
+            d.create_function(
+                "level_credit",
+                1,
+                lambda total: LEVEL_STARTS[min(total // 100, 99)] - min(total // 100, 99) * 100,
+            )
+            d.execute("UPDATE chat_levels SET total=total+level_credit(total) WHERE total>=200")
+            d.create_function("level_credit", 1, None)
 
 
 def get(d, k, default=""):
