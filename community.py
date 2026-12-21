@@ -184,7 +184,11 @@ async def chat(b, m):
     if not v.watched(d, m.channel) or not b.intents.message_content:
         return
     cmd = m.content.strip().lower()
+    if cmd.startswith(v.get(d, "alias:yuki", "!")):
+        cmd = "!" + cmd[1:]
     if cmd in ("!rank", "!profile", "!achievements", "!leaderboard", "!trending", "!support", "!ticket"):
+        if v.get(d, "chat:yuki", "1") == "0":
+            return
         if not badge(d, m.author.id, "lookup:" + str(v.now() // 10)):
             return
         if cmd in ("!ticket", "!support"):

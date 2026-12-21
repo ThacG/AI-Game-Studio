@@ -1,8 +1,8 @@
-# V8 Discord commands
+# V9 Discord commands
 
 [Phone setup and permissions](README.md) · Brackets indicate optional fields. Run /access to check your role.
 
-## Yuki · 69 
+## Yuki · 70 
 
 | Command | Purpose |
 | --- | --- |
@@ -56,6 +56,7 @@
 | `/restore_preview [number]` | Founder • Compare the saved structure with Discord without changing it |
 | `/resume` | Ticket • Resume in the current support room |
 | `/setup_server` | Founder • Preview and create missing categories, channels and roles |
+| `/setup_v9 [moderator] [support_staff] [confirm]` | Founder • Preview and bind support and moderation roles for the dashboard. |
 | `/setup_v8 [moderator] [support_staff] [confirm]` | Founder • Configure support and moderation after /setup_server. The V7 command remains an alias. |
 | `/setup_v7 [moderator] [support_staff] [confirm]` | Founder • Preview support, ticket staff, moderation channels and cosmetic ranks |
 | `/staff_note text` | Ticket • Staff Note |

@@ -74,7 +74,7 @@ class Client(discord.Client):
     async def on_ready(self):
         v7core.spawn(self, service.upkeep)
         social.ready(self, "yuki", db, guild.id, owner)
-        print("StudioRelay online • Yuki 8.0", flush=True)
+        print("StudioRelay online • Yuki 9.0", flush=True)
 
 
 intents = discord.Intents.none()
@@ -129,7 +129,7 @@ async def yuki(i: discord.Interaction):
         inline=False,
     )
     e.add_field(
-        name="❄️ Yuki 8.0",
+        name="❄️ Yuki 9.0",
         value="`/ask` Private AI chat · `/forget` Clear memory\n`/my_tickets` Your votes and requests · `/alerts` Notification roles\n`!yuki help` Public tips · **roles** Alert buttons",
         inline=False,
     )
@@ -146,7 +146,7 @@ async def yuki(i: discord.Interaction):
         )
         e.add_field(
             name="🔑 Founder tools",
-            value="`/queue` Review tickets\n`/decide` Decide by ID\n`/setup_server` Preview server layout\n/setup_v8 • Support and moderation · /control • Founder desk",
+            value="`/queue` Review tickets\n`/decide` Decide by ID\n`/setup_server` Preview server layout\n/setup_v9 • Support and moderation · /control • Founder desk",
             inline=False,
         )
     await reply(i, e)
@@ -456,7 +456,7 @@ def preview(g, items):
     e = card(
         "🛗 Server setup  ·  Preview",
         f"**{len(roles)} roles  ·  {sum(c is None for _,c,_ in jobs)} categories  ·  {count} channels** to create\n"
-        "New public channels are visible to everyone. Information, Live Development and Support Center are read-only for members. Private text rooms start with founders, administrators and Yuki. Run /setup_v8 to link staff and enable chat XP, then /onboard for guides.",
+        "New public channels are visible to everyone. Information, Live Development and Support Center are read-only for members. Private text rooms start with founders, administrators and Yuki. Run /setup_v9 to link staff and enable chat XP, then /onboard for guides.",
     )
     for title, _, names in jobs:
         e.add_field(
@@ -599,7 +599,7 @@ class Setup(discord.ui.View):
                     e = card(
                         "✅ Server setup complete",
                         f"Created **{len(roles)} roles** and **{sum(len(names) for _,_,names in jobs)} channels**.\n"
-                        "Review staff membership. Run /setup_v8 with Moderator and Support Staff, repeat with confirm=True, then /onboard. Keep Yuki above reward roles.",
+                        "Review staff membership. Run /setup_v9 with Moderator and Support Staff, repeat with confirm=True, then /onboard. Keep Yuki above reward roles.",
                         GREEN,
                     )
                     if rename:

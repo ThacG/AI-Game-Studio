@@ -830,7 +830,12 @@ async def on_message(m):
     if not v.home(m.guild) or m.author.bot or m.webhook_id:
         return
     remember(m)
-    if m.content.startswith("!") and m.channel == v.room(d, m.guild, "staff-discussion") and mod(m.author):
+    if (
+        v.get(d, "chat:isla", "1") == "1"
+        and m.content.startswith(("!", v.get(d, "alias:isla", "!")))
+        and m.channel == v.room(d, m.guild, "staff-discussion")
+        and mod(m.author)
+    ):
         try:
             await prefix(m)
         except (ValueError, IndexError, discord.HTTPException, TypeError, OverflowError):
@@ -1135,8 +1140,14 @@ async def expire_roles(g):
 
 async def patrol(g):
     v.put(d, "heartbeat", v.now())
+    import console9
+
     await expire_roles(g)
     await v.consume(d, "moderation", g, lambda body, who: approved(g, body, who))
+    try:
+        await console9.presence(client, d, "isla")
+    except discord.HTTPException:
+        pass
     for cache in (recent, strikes):
         for k in list(cache):
             if not cache[k] or cache[k][-1][0] < v.now() - 300:
@@ -1152,7 +1163,7 @@ async def patrol(g):
 async def on_ready():
     v.put(d, "isla", client.user.id)
     v.spawn(client, patrol)
-    print("Isla online • Security V8", flush=True)
+    print("Isla online • Security V9", flush=True)
 
 
 async def sync():

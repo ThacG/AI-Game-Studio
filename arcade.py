@@ -52,6 +52,10 @@ def migrate(d):
  CREATE INDEX IF NOT EXISTS winners ON records(day,mode,score);
  """)
 
+    import console9
+
+    console9.migrate(d)
+
 
 def one(d, q, *args, default=None):
     row = d.execute(q, args).fetchone()
@@ -506,6 +510,9 @@ async def upkeep(d, g):
 
     if v.get(d, "pause") == "1":
         return
+    import console9
+
+    await console9.deliver(d, g)
     with d:
         settle(d)
     # Lease up to ten syncs. Failed grants rotate behind new work and retry later.

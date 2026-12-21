@@ -303,7 +303,7 @@ def studio_guide(g):
         (
             "👋 Welcome to DoubleG Studio",
             "At DoubleG Studio, we make Roblox games with ideas from players like you. We’re building **You Asked For This!**\n\n"
-            "🌐 **[Visit doubleg.cc](https://doubleg.cc)** • [Play Contract Chaos](https://doubleg.cc/contracts) or [meet the crew](https://doubleg.cc/crew).\n\n"
+            "🌐 **[Visit doubleg.cc](https://doubleg.cc)** • [Play Contract Chaos](https://doubleg.cc/contracts) or [meet the crew](https://doubleg.cc/crew).\n[Apply to playtest](https://doubleg.cc/playtest) • [Private inbox](https://doubleg.cc/inbox) • [Service status](https://doubleg.cc/status)\n\n"
             "Imagine you ask for a simple job. Catch one chicken. Easy, right? Then your friend adds a dinosaur to the supermarket. Now you have to survive the idea you both picked. That’s where the name comes from.\n\n"
             "👑 **Thac and Mint** run the studio. Seven AI teammates help us plan, make and test the game. The founders decide what goes into an update.",
             0x547DFF,
@@ -637,7 +637,11 @@ def register(app):
             return
         if await social.listen(b.client, m, "yuki", b.db, guild.id, b.owner):
             return
-        if os.getenv("YUKI_LISTEN") != "1" or m.content.startswith(("!", "<@")):
+        if (
+            os.getenv("YUKI_LISTEN") != "1"
+            or m.content.startswith(("!", "<@", v7core.get(b.db, "alias:yuki", "!")))
+            or v7core.get(b.db, "chat:yuki", "1") == "0"
+        ):
             return
         slug = next((s for s in [*FEEDS, "talk-to-yuki"] if active(m.channel, s)), None)
         if not slug or room(m.guild, slug) != m.channel:
@@ -704,7 +708,7 @@ def register(app):
         await b.reply(
             i,
             b.card(
-                "❄️ Yuki 8.0 • Systems",
+                "❄️ Yuki 9.0 • Systems",
                 "\n".join(("🟢 " if v else "⚪ ") + k for k, v in flags.items())
                 + f"\nPanels registered • {sum(bool(read(b.db,'feed:'+s)) for s in PANELS)}/{len(PANELS)}\nOpenAI spend and controls • `/budget`",
             ),

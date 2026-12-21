@@ -166,7 +166,8 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         await v.change(interaction, state="accepted")
         self.assertEqual(interaction.response.edit_message.await_args.kwargs["embed"].description, "A")
         self.assertEqual(b.QueueView("accepted").render()[0].description, "B")
-        self.assertEqual(len([cmd.to_dict(b.tree) for cmd in b.tree.get_commands(guild=b.guild)]), 69)
+        self.assertEqual(len([cmd.to_dict(b.tree) for cmd in b.tree.get_commands(guild=b.guild)]), 70)
+        self.assertIsNotNone(b.tree.get_command("setup_v9", guild=b.guild))
 
     async def test_existing_v2(self):
         s = Server()

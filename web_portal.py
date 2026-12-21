@@ -4,7 +4,7 @@ import hmac, os, time, json, logging
 from collections import defaultdict
 from aiohttp import web
 import discord
-import arcade, controls
+import arcade, controls, console9
 import ai_hub, logic, community, v7core as v
 
 LOG = logging.getLogger("doubleg.web")
@@ -116,6 +116,7 @@ def panel(d, g, m):
             ),
         )
     info.update(controls.panel(d, g, m))
+    info.update(console9.panel(d, g, m))
     return info
 
 
@@ -225,6 +226,24 @@ async def start(b):
         try:
             x = await req.json()
             v.require(isinstance(x, dict))
+            if x.get("action") == "road9":
+                return web.json_response(
+                    {
+                        "items": rows(
+                            d,
+                            "SELECT p.n,p.summary,coalesce(j.stage,t.state) stage,exists(SELECT 1 FROM polls q WHERE q.ticket=t.id) AND t.state='pending' voting FROM published p JOIN tickets t ON t.id=p.n LEFT JOIN jobs j ON j.ticket=t.id ORDER BY p.n DESC LIMIT 80",
+                        )
+                    }
+                )
+            if x.get("action") == "status9":
+                return web.json_response(
+                    {
+                        "status": {
+                            k: (v.now() - t < 150 if t else None) for k, t in console9.status(d).items()
+                        },
+                        "at": v.now(),
+                    }
+                )
             if x.get("action") == "public":
                 u = arcade.one(d, "SELECT uid FROM players WHERE visible=1 AND tag=?", str(x.get("tag", "")))
                 return web.json_response({"card": arcade.card(d, u) if u else None})
@@ -241,7 +260,9 @@ async def start(b):
             a = x.get("action", "view")
             if a != "view":
                 v.require(x.get("guild") == str(g.id), "Refresh your selected server.")
-            if a == "view" and x.get("clockIn") is True and v.get(d, "pause") != "1":
+            if a in ("bot9", "delegate9", "notify9", "read9", "apply9", "review9", "applications9", "retry9"):
+                console9.action(d, g, member, x)
+            elif a == "view" and x.get("clockIn") is True and v.get(d, "pause") != "1":
                 arcade.interact(d, uid, {"action": "clock"})
             elif a in (
                 "clock",
@@ -295,7 +316,7 @@ async def start(b):
                 {"error": "Unable to refresh. Check Discord before retrying."}, status=503
             )
 
-    app = web.Application(client_max_size=8192)
+    app = web.Application(client_max_size=1100000)
     app.router.add_post("/studio", handle)
 
     async def health(req):

@@ -168,7 +168,20 @@ async def ticket(d, g, m, x):
     if x["action"] == "open":
         body = x["body"].strip()
         v.require(x["kind"] in service.FORMS and 3 <= len(body) <= 600)
-        return await service.create(i, x["kind"], [("Website request", v.no_secret(body))])
+        fields = [("Website request", v.no_secret(body))]
+        if x.get("image"):
+            import base64, io
+
+            v.require(x["kind"] == "bug" and isinstance(x["image"], str))
+            data = base64.b64decode(x["image"], validate=True)
+            v.require(
+                len(data) <= 700000 and data.startswith(b"\xff\xd8\xff") and data.endswith(b"\xff\xd9"),
+                "Attach a JPEG up to 700 KB.",
+            )
+            return await service.create(
+                i, "bug", fields, screenshot=discord.File(io.BytesIO(data), filename="bug.jpg")
+            )
+        return await service.create(i, x["kind"], fields)
     t = v.one(d, "SELECT * FROM helpdesk WHERE id=?", int(x["id"]))
     i.channel = g.get_channel(t["channel"]) if t["channel"] else None
     v.require(

@@ -219,6 +219,12 @@ async def tick(client, role, db, gid, owner):
                     contexts.pop(key, None)
             if client.is_ready():
                 put(db, "beat:" + role, int(time.time()))
+                import console9
+
+                try:
+                    await console9.presence(client, db, role)
+                except discord.HTTPException:
+                    pass
                 g = client.get_guild(gid)
                 if v7core.get(db, "pause") == "1":
                     await asyncio.sleep(10)
@@ -284,6 +290,7 @@ async def listen(client, m, role, db, gid, owner):
 
     if (
         not enabled()
+        or v7core.get(db, "chat:" + role, "1") == "0"
         or v7core.get(db, "pause") == "1"
         or not m.guild
         or m.guild.id != gid
@@ -306,12 +313,15 @@ async def listen(client, m, role, db, gid, owner):
     prior = getattr(ref, "resolved", None)
     reply = getattr(getattr(prior, "author", None), "id", None) == client.user.id
     desk = not ref and not m.mentions and slug == DESK[role]
-    text = parse(m.content, role, client.user.id, desk, reply)
+    content = m.content
+    if content.startswith(v7core.get(db, "alias:" + role, "!")):
+        content = "!" + content[1:]
+    text = parse(content, role, client.user.id, desk, reply)
     if not text:
         return False
     key = (role, c.id, m.author.id)
     now = time.monotonic()
-    if now - last.get(key, -100) < 3:
+    if now - last.get(key, -1000) < int(v7core.get(db, "delay:" + role, "3")):
         return True
     if len(last) > 3000:
         last.clear()

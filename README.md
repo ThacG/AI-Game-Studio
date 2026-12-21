@@ -1,4 +1,4 @@
-# DoubleG Studio V8 • You Asked For This!
+# DoubleG Studio V9 • You Asked For This!
 
 👑 **Thac and Mint** · Studio founders
 
@@ -6,7 +6,7 @@
 
 ## Upgrading a running studio
 
-Start with [V8 setup and reward rules](V8.md) and [future work](FUTURE.md). The older setup walkthrough below is for first-time installations.
+Start with [V9 dashboard and setup](V9.md), [V8 setup and reward rules](V8.md) and [future work](FUTURE.md). The older setup walkthrough below is for first-time installations.
 
 ## First installation from your phone
 

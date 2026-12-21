@@ -118,11 +118,11 @@ class Form(discord.ui.Modal):
 
 
 @v.guard
-async def create(i, k, fields):
-    v.require(v.home(i.guild) and v.get(d, "support-on") == "1", "Ask a founder to run /setup_v7.")
+async def create(i, k, fields, *, screenshot=None):
+    v.require(v.home(i.guild) and v.get(d, "support-on") == "1", "Ask a founder to run /setup_v9.")
     v.active(d)
     cat = i.guild.get_channel(config("category:cases", 0))
-    v.require(isinstance(cat, discord.CategoryChannel), "Ticket category missing. Run /setup_v7.")
+    v.require(isinstance(cat, discord.CategoryChannel), "Ticket category missing. Run /setup_v9.")
     await i.response.defer(ephemeral=True, thinking=True)
     async with lock:
         if len(cat.channels) >= 48:
@@ -170,10 +170,11 @@ async def create(i, k, fields):
         update(n, stage="open", channel=c.id)
         await v.reply(i, "Ticket opened", f"Continue in {c.mention}.")
         await c.send(
+            **({"file": screenshot} if screenshot else {}),
             embed=v.card(
                 "📩 Intake",
                 "\n\n".join("**" + label + "**\n" + v.safe(answer)[:610] for label, answer in fields),
-            )
+            ),
         )
         await refresh(c)
         await record(i.guild, ticket(c), "Opened", i.user.id)
@@ -770,7 +771,7 @@ def register(app):
         if not confirm:
             return await v.reply(
                 i,
-                "V8 • Access preview",
+                "V9 • Access preview",
                 f"Founder access • {v.founder_role(i.guild) or 'server owner only'} including all private management and department rooms.\nPublic help panel, private tickets, staff rooms, moderation logs and cosmetic ranks. Enables XP in standard public rooms. No enforcement.\nModerator • {moderator or 'existing or founders only'}\nSupport • {support_staff or 'existing or founders only'}\nThese roles will see future cases in their group. Use trusted roles. Repeat with the same selections and confirm=True.",
             )
         await i.response.defer(ephemeral=True, thinking=True)
@@ -778,6 +779,9 @@ def register(app):
             result = await provision(i.guild, moderator, support_staff)
         await v.reply(i, "Setup complete", result)
 
+    cmd("setup_v9", "Founder • Preview and bind support and moderation roles for the web dashboard")(
+        setup.callback
+    )
     cmd("setup_v8", "Founder • Link ticket staff and set up V8 after /setup_server")(setup.callback)
 
     @cmd("ticket_settings", "Founder • Configure per-user limits, inactivity and channel retention")
@@ -797,7 +801,7 @@ def register(app):
             ("limit", "cooldown", "idle", "retention"), (limit, cooldown, idle_hours, retention_days)
         ):
             v.put(d, k, x)
-        await v.reply(i, "Settings saved", "Run /setup_v7 again to update panel text.")
+        await v.reply(i, "Settings saved", "Run /setup_v9 again to update panel text.")
 
     @cmd("access", "Check your own bot permissions, assigned roles and room setup")
     async def access(i: discord.Interaction, role: discord.Role = None):
@@ -809,7 +813,7 @@ def register(app):
             i,
             "🪪 Access check",
             (f"Selected role • {role.mention}\nRole ID • `{role.id}`\n" if role else "")
-            + f"Access • **{name}** {staff}\nV8 support • {'active' if v.get(d,'support-on') else 'awaiting setup'}"
+            + f"Access • **{name}** {staff}\nV9 support • {'active' if v.get(d,'support-on') else 'awaiting setup'}"
             + (
                 f"\nFounder role • {bound.mention if bound else 'not linked'}\nMod role • {v.get(d,'mod','founders only')}\nSupport role • {v.get(d,'support','founders only')}"
                 if v.owner(i)

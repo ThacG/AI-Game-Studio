@@ -1,4 +1,4 @@
-"""Studio V8. Ledger amounts are integer micro-USD. No plaintext prompt or credential logging."""
+"""Studio V9. Ledger amounts are integer micro-USD. No plaintext prompt or credential logging."""
 
 import asyncio
 import hashlib
@@ -136,6 +136,11 @@ def reserve(db, role, prefix, messages, route=None):
         count = db.execute(
             "SELECT count(*) FROM ai_calls WHERE role=? AND at>=?", (role, now - now % 86400)
         ).fetchone()[0]
+        import v7core
+
+        hard = int(v7core.get(db, "limitAI:" + role, 0))
+        if v7core.get(db, "ai:" + role, "1") == "0" or (hard and count >= hard):
+            return
         if not daily.isdecimal() or len(daily) > 6 or count >= int(daily):
             return
         totals = stats(db, pid)
@@ -325,7 +330,7 @@ async def respond(db, prefix, messages, style="auto", *, patch=False):
                         "insufficient_quota",
                     ):
                         state = "credits exhausted"
-                    print(f"Studio V8 • {role} • API HTTP {status} • {state}", flush=True)
+                    print(f"Studio V9 • {role} • API HTTP {status} • {state}", flush=True)
                 return
             if data.get("status") != "completed":
                 state = "incomplete"
