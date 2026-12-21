@@ -165,7 +165,7 @@ def card(title, body, gold=False):
         title=title[:250],
         description=str(body)[:3900] or "Nothing here yet.",
         colour=0xE6AD36 if gold else 0x658BFE,
-    ).set_footer(text=("⚖  Isla   •   Security" if gold else "❄  Double6 Studio   •   V7"))
+    ).set_footer(text=("⚖  Isla   •   Security" if gold else "❄  DoubleG Studio   •   V7"))
 
 
 async def reply(i, title, body="", **kwargs):

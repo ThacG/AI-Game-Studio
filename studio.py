@@ -18,6 +18,7 @@ from discord.ext import tasks
 from logic import submit
 
 PANELS = {
+    "about-doubleg": ("📖 About DoubleG Studio", ""),
     "employee-ranks": (
         "🏅 Employee ranks",
         "Chat in eligible public rooms to earn **5–10 XP once per minute** across the server. Even one letter earns 5 XP. Earn another point at 4, 8, 12, 16 and 20 letters. Repeats, commands, links and attachments earn nothing. The first level costs **100 XP**. Each level costs more and leftover XP carries over. There is no daily limit. Levels continue beyond 100. Elevator Legend is the final reward.\n\n"
@@ -239,6 +240,61 @@ class Alerts(discord.ui.View):
         await self.toggle(i, b.ALERTS[1])
 
 
+def channel_link(g, slug):
+    c = room(g, slug)
+    return c.mention if c and hasattr(c, "mention") else f"<#{c.id}>" if c else "#" + slug
+
+
+def studio_guide(g):
+    def link(slug):
+        return channel_link(g, slug)
+
+    sections = [
+        (
+            "👋 Welcome to DoubleG Studio",
+            "At DoubleG Studio, we make Roblox games with ideas from players like you. We’re building **You Asked For This!**\n\n"
+            "Imagine you ask for a simple job. Catch one chicken. Easy, right? Then your friend adds a dinosaur to the supermarket. Now you have to survive the idea you both picked. That’s where the name comes from.\n\n"
+            "👑 **Thac and Mint** run the studio. Seven AI teammates help us plan, make and test the game. The founders decide what goes into an update.",
+            0x547DFF,
+        ),
+        (
+            "🛗 How a round works",
+            "A **contract** is a job you have to finish before the lift doors close. Here’s the first floor we’re testing.\n\n"
+            "**1 · Read the job.** Catch a bird in the supermarket. You usually have 45 seconds. In Overtime you only get 25!\n"
+            "**2 · Find the bird.** Run to the far end of the shop. Use the button that pops up to catch it. Watch out for red. It sends you back.\n"
+            "**3 · Get out.** Make it back to the green lift before time runs out. One teammate can finish the job for everyone.\n\n"
+            "**What we’re building towards**\nOne to six players fill in the blanks together. `Catch a ___ in a ___ while dodging a ___.` Playing alone? You’ll get to fill more than one blank. The dinosaur is an example of a future idea.",
+            0xEA9945,
+        ),
+        (
+            "🛒 How your idea could become an update",
+            "Say you suggest a shopping cart that chases noisy players. Here’s how the team could work on it.\n\n"
+            "❄️ **Yuki** saves your idea so the team can find it and see who else likes it.\n"
+            "🧭 **Atlas** turns it into small jobs. How does the cart hear you? How can you escape?\n"
+            "🎨 **Mira** plans how it looks and moves. Maybe the wheels flash before it charges.\n"
+            "🛠️ **Nova** helps write the code that makes it chase you and stop when you stand still.\n"
+            "🧪 **Echo** helps test it. Can you still win alone? What if two carts block the lift?\n"
+            "🌿 **Sage** sums up what happened in tests so we know what to change.\n"
+            "⚖️ **Isla** helps keep Discord safe while everyone shares feedback. She helps staff handle reports and appeals.\n\n"
+            "The helpers can make mistakes. We check their work and try the idea before deciding whether to release it. A vote or an accepted idea doesn’t guarantee an update.",
+            0x9275DB,
+        ),
+        (
+            "💡 Try it yourself",
+            f"**Pitch one idea.** Chat in {link('suggestions')} or send it privately with `/submit_ticket`. Pick a kind and describe your idea in 250 characters or fewer. For example, pick **enemy** and write this.\n"
+            "> A cart chases you when you run. Its wheels flash yellow first. Stand still to make it lose you.\n\n"
+            f"**Pick a favourite.** Vote in {link('community-voting')}. Use `/my_tickets` to check your ideas.\n\n"
+            f"**Try a new floor.** Pick Playtest Alerts in {link('roles')}. If something breaks, tell us what you did, what you expected and what happened in {link('bug-reports')}.\n\n"
+            f"**Need help?** Read {link('rules')} and use `/new` for private help or to report someone. Keep passwords and personal details out of chat.\n\n"
+            f"Follow {link('patch-notes')} to see what made it into the game. What would you put in the lift?",
+            0x38AC92,
+        ),
+    ]
+    cards = [discord.Embed(title=title, description=body, colour=colour) for title, body, colour in sections]
+    cards[-1].set_footer(text="DoubleG Studio  •  You Asked For This!")
+    return cards
+
+
 async def publish_panels(g):
     failed = []
     for slug, (title, body) in PANELS.items():
@@ -248,6 +304,10 @@ async def publish_panels(g):
             continue
         msgid = read(b.db, "panel:" + str(c.id))
         kw = {"embed": public(title, body), "view": Alerts() if slug == "roles" else None}
+        if slug == "about-doubleg":
+            kw = {"embeds": studio_guide(g)}
+        elif slug in ("meet-the-developers", "faq"):
+            kw["embed"].description += "\n\n📖 Start here • " + channel_link(g, "about-doubleg")
         try:
             if msgid:
                 try:
@@ -444,7 +504,7 @@ def greeting_card(g, user, joining):
     if joining:
         e = public(
             "🛗 Welcome to " + b.clean(g.name) + "!",
-            f"Welcome aboard, <@{user.id}>! Your first shift starts here.\n\n📜 Read {link('rules')}\n🎭 Pick your alerts in {link('roles')}\n💬 Meet your crew in {link('general')}\n\nUse /new for support or to reach Isla’s moderation team.\n\nIf the chicken asks for your keycard, say no.",
+            f"Welcome aboard, <@{user.id}>! Your first shift starts here.\n\n📖 Explore DoubleG Studio in {link('about-doubleg')}\n📜 Read {link('rules')}\n🎭 Pick your alerts in {link('roles')}\n💬 Meet your crew in {link('general')}\n\nUse /new for support or to reach Isla’s moderation team.\n\nIf the chicken asks for your keycard, say no.",
         )
         e.colour = 0x548FFF
     else:
@@ -557,7 +617,7 @@ def register(app):
             i,
             b.card(
                 "Publish the studio guide?",
-                "Refresh 👑 Thac and Mint, all seven bots, guides and configured support panels. Move alerts to roles and remove only Yuki’s tracked old Clock in panel from welcome. Member posts stay in place.\n\n"
+                "Refresh the DoubleG Studio guide, 👑 Thac and Mint, all seven bots, guides and configured support panels. Move alerts to roles and remove only Yuki’s tracked old Clock in panel from welcome. Member posts stay in place.\n\n"
                 + ", ".join(PANELS)
                 + "\n\nWith YUKI_LISTEN enabled this also activates feedback collection and public AI chat if YUKI_PUBLIC_AI=1. See /status.",
             ),

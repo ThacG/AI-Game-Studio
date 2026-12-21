@@ -78,8 +78,8 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         await b.create_missing(s, items)
         self.assertEqual(len(s.roles), 18)
         self.assertTrue(all(r.permissions.value == 0 for r in s.roles))
-        self.assertEqual(len(s.channels), 76)
-        self.assertEqual(len({b.key(c.name) for c in s.channels}), 76)
+        self.assertEqual(len(s.channels), 77)
+        self.assertEqual(len({b.key(c.name) for c in s.channels}), 77)
         for ch in s.channels:
             cat = getattr(ch, "category", ch)
             ow = ch.overwrites[s.default_role]

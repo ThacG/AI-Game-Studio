@@ -39,13 +39,14 @@ INFO, COMMUNITY, IDEAS, LIVE, PRIVATE = (
 )
 LAYOUT = {
     social.DEPT: "❄️・community-management 🧭・project-management 🛠・programming 🎨・art-and-design 🧪・quality-assurance 📈・analytics",
-    INFO: "👋・welcome 🎭・roles 🏅・employee-ranks 📜・rules 📢・announcements 📰・patch-notes ❓・faq 🤖・meet-the-developers",
+    INFO: "👋・welcome 📖・about-doubleg 🎭・roles 🏅・employee-ranks 📜・rules 📢・announcements 📰・patch-notes ❓・faq 🤖・meet-the-developers",
     COMMUNITY: "💬・general 🎮・game-discussion 📸・media 😂・memes 🤝・looking-for-group 🤖・talk-to-yuki",
     IDEAS: "💡・suggestions 👹・enemy-ideas 🌍・location-ideas 📋・contract-ideas 🌪️・modifier-ideas 🗳️・community-voting 🐛・bug-reports",
     LIVE: "🔨・currently-building 🎨・concept-art 📊・development-progress 🧪・testing-previews 🗺️・roadmap ✅・implemented-ideas",
     PRIVATE: "🏢・studio-hq 💬・studio-discussion 📚・session-logs 📥・approval-requests 📋・development-queue 🚨・critical-bugs 💰・ai-expenses 📊・daily-reports 📦・deployment-history ⚙️・bot-controls 📝・system-logs",
 }
 HINTS = {
+    "about-doubleg": "Start here • How to play, meet the team and share your first idea.",
     "welcome": "Shift arrivals and departures • Choose your alerts in roles.",
     "talk-to-yuki": "Use /yuki to see available commands. Please leave out personal information.",
     "bug-reports": "Use /submit_ticket with bug. Include what happened and what you expected.",

@@ -149,7 +149,7 @@ def register(a):
     @a.tree.command(guild=a.guild, description="Founder • Studio control panel and decisions")
     async def control(i: discord.Interaction):
         v.require(v.owner(i))
-        await v.reply(i, "🏢 Double6 Studio", screen(d, "Overview"), view=Console(d))
+        await v.reply(i, "🏢 DoubleG Studio", screen(d, "Overview"), view=Console(d))
 
     @a.tree.command(guild=a.guild, description="Founder • Review a single moderation or publication request")
     async def approval(i: discord.Interaction, number: int):

@@ -66,6 +66,35 @@ class V6(unittest.IsolatedAsyncioTestCase):
         self.assertIn("roles", await studio.publish_panels(self.guild))
         self.assertEqual(studio.read(self.db, "panel:" + str(self.c.id)), "777")
 
+    async def test_studio_guide(self):
+        c = studio.room(self.guild, "about-doubleg")
+        self.assertFalse(c.overwrites_for(self.guild.default_role).send_messages)
+        for _ in range(2):
+            self.assertEqual(await studio.publish_panels(self.guild), [])
+        c.send.assert_awaited_once()
+        cards = c.send.await_args.kwargs["embeds"]
+        self.assertEqual(len(cards), 4)
+        self.assertLess(sum(map(len, cards)), 6000)
+        body = " ".join(card.description for card in cards)
+        for term in (
+            "DoubleG Studio",
+            "Thac and Mint",
+            "You Asked For This!",
+            "Yuki",
+            "Isla",
+            "Nova",
+            "Atlas",
+            "Mira",
+            "Sage",
+            "Echo",
+            "/submit_ticket",
+            "/new",
+            f"<#{self.r.id}>",
+        ):
+            self.assertIn(term, body)
+        self.assertEqual(c.get_partial_message.return_value.edit.await_args.kwargs["embeds"], cards)
+        self.assertIn(f"<#{c.id}>", studio.greeting_card(self.guild, Obj(id=15), True).description)
+
     async def test_join_farewell(self):
         u = Obj(id=12, display_name="Chicken", bot=False)
         await studio.publish_panels(self.guild)
@@ -129,9 +158,10 @@ class V6(unittest.IsolatedAsyncioTestCase):
         c = studio.room(self.guild, "studio-discussion")
         self.guild.get_channel = lambda uid: c
         s.begin(self.db, c.id, "art direction")
-        with patch("social.linked", return_value="studio-discussion"), patch(
-            "ai_hub.post", new_callable=AsyncMock
-        ) as api:
+        with (
+            patch("social.linked", return_value="studio-discussion"),
+            patch("ai_hub.post", new_callable=AsyncMock) as api,
+        ):
             for role in ["echo", "mira", "nova", "atlas", "atlas"]:
                 await s.meeting_turn(None, role, self.db, self.guild, b.owner)
             self.assertEqual(c.send.await_count, 3)
@@ -199,9 +229,7 @@ class V6(unittest.IsolatedAsyncioTestCase):
         for r, m in users.items():
             s.put(self.db, "user:" + r, m.id)
             s.put(self.db, "beat:" + r, int(time.time()))
-        g.fetch_member = AsyncMock(
-            side_effect=lambda uid: next(m for m in users.values() if m.id == uid)
-        )
+        g.fetch_member = AsyncMock(side_effect=lambda uid: next(m for m in users.values() if m.id == uid))
         for c in g.text_channels:
             c.set_permissions = AsyncMock()
             c.overwrites_for = lambda m, c=c: c.overwrites.get(m, discord.PermissionOverwrite())
@@ -229,29 +257,34 @@ class V6(unittest.IsolatedAsyncioTestCase):
     async def test_no_source_fallback_or_logging(self):
         import ai_hub as hub
 
-        with patch.dict(os.environ, STUDIO_OPENAI_KEY="example"), patch(
-            "ai_hub.reserve", return_value=hub.FALLBACK
-        ), patch("ai_hub.local_fallback", new_callable=AsyncMock) as fallback:
+        with (
+            patch.dict(os.environ, STUDIO_OPENAI_KEY="example"),
+            patch("ai_hub.reserve", return_value=hub.FALLBACK),
+            patch("ai_hub.local_fallback", new_callable=AsyncMock) as fallback,
+        ):
             self.assertIsNone(
                 await hub.respond(self.db, "NOVA_", [dict(role="user", content="example")], patch=True)
             )
             fallback.assert_not_called()
-        with patch.dict(os.environ, STUDIO_OPENAI_KEY="example"), patch(
-            "ai_hub.reserve", return_value=(1, "gpt-6-luna")
-        ), patch("ai_hub.settle"), patch(
-            "ai_hub.post",
-            AsyncMock(
-                return_value=(
-                    200,
-                    dict(
-                        status="completed",
-                        output=[
-                            dict(
-                                type="message", content=[dict(type="output_text", text="source excerpt")]
-                            )
-                        ],
-                    ),
-                )
+        with (
+            patch.dict(os.environ, STUDIO_OPENAI_KEY="example"),
+            patch("ai_hub.reserve", return_value=(1, "gpt-6-luna")),
+            patch("ai_hub.settle"),
+            patch(
+                "ai_hub.post",
+                AsyncMock(
+                    return_value=(
+                        200,
+                        dict(
+                            status="completed",
+                            output=[
+                                dict(
+                                    type="message", content=[dict(type="output_text", text="source excerpt")]
+                                )
+                            ],
+                        ),
+                    )
+                ),
             ),
         ):
             self.assertEqual(
