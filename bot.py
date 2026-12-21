@@ -59,6 +59,7 @@ class Client(discord.Client):
         studio.start(self)
         self.add_view(service.Panel())
         self.add_view(service.Controls())
+        self.add_view(service.ClosedActions())
         await tree.sync(guild=guild)
 
     async def on_ready(self):
@@ -70,7 +71,7 @@ class Client(discord.Client):
 intents = discord.Intents.none()
 intents.guilds = True
 intents.guild_messages = True
-intents.message_content = os.getenv("YUKI_LISTEN") == "1" or social.enabled()
+intents.message_content = os.getenv("YUKI_LISTEN") == "1" or social.enabled() or os.getenv("YUKI_XP") == "1"
 intents.members = os.getenv("YUKI_WELCOME") == "1"
 client = Client(intents=intents, allowed_mentions=discord.AllowedMentions.none())
 tree = app_commands.CommandTree(client)

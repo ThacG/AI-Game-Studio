@@ -1,6 +1,6 @@
 """Isla • enforcement requires explicit role, guild and target checks."""
 
-import asyncio, datetime, discord, os, re, time, json, collections, hashlib
+import io, asyncio, datetime, discord, os, re, time, json, collections, hashlib
 from typing import Literal
 from discord import app_commands as ac
 import v7core as v
@@ -829,6 +829,7 @@ async def prefix(m):
 async def on_message(m):
     if not v.home(m.guild) or m.author.bot or m.webhook_id:
         return
+    remember(m)
     if m.content.startswith("!") and m.channel == v.room(d, m.guild, "staff-discussion") and mod(m.author):
         try:
             await prefix(m)
@@ -840,18 +841,142 @@ async def on_message(m):
 
 @client.event
 async def on_message_edit(before, m):
+    if v.home(m.guild) and not m.author.bot and not m.webhook_id:
+        remember(m)
     if v.home(m.guild) and before.content != m.content:
         await inspect_message(m, True)
         if v.watched(d, m.channel):
             await v.log(d, m.guild, "message-logs", "Edited", f"{m.author.id} · {m.channel.mention} · {m.id}")
 
 
+# Cache only watched public uploads. Reserve the byte budget before starting I/O.
+uploads = collections.OrderedDict()
+MAX_FILE = 8 * 1024**2
+MAX_CACHE = 32 * 1024**2
+
+
+async def download(a):
+    try:
+        return await asyncio.wait_for(a.read(), timeout=12)
+    except (discord.HTTPException, OSError, asyncio.TimeoutError):
+        return None
+    except Exception as exc:
+        print("Attachment unavailable", type(exc).__name__, flush=True)
+        return None
+
+
+def forget(key):
+    entry = uploads.pop(key, None)
+    if entry:
+        entry[2].cancel()
+
+
+def remember(m):
+    if not m.attachments or not v.watched(d, m.channel) or not v.room(d, m.guild, "message-logs"):
+        return
+    loop = asyncio.get_running_loop()
+    for a in m.attachments:
+        key = (m.id, a.id)
+        if key in uploads or not 0 < a.size <= MAX_FILE:
+            continue
+        if sum(not task.done() for _, task, _ in uploads.values()) >= 4:
+            break
+        while len(uploads) >= 256 or sum(size for size, _, _ in uploads.values()) + a.size > MAX_CACHE:
+            oldest = next((k for k, (_, task, _) in uploads.items() if task.done()), None)
+            if oldest is None:
+                break
+            forget(oldest)
+        else:
+            uploads[key] = (a.size, loop.create_task(download(a)), loop.call_later(3600, forget, key))
+
+
+async def deleted(g, cid, mid, m):
+    source = g.get_channel(cid)
+    dest = v.room(d, g, "message-logs")
+    if not source or not dest or not v.watched(d, source) or source.id == dest.id:
+        return
+    body = f"**Channel** <#{cid}>  •  **Message** `{mid}`"
+    if m is None:
+        return await v.log(
+            d, g, "message-logs", "Deleted", body + "\nOriginal unavailable • message outside Isla’s cache."
+        )
+    if m.author.bot or m.webhook_id:
+        return await v.log(d, g, "message-logs", "Deleted", body + "\nBot or webhook • metadata only.")
+    body += f"\n**Author** <@{m.author.id}>  •  `{m.author.id}`"
+    files = []
+    if m.content:
+        preview = discord.utils.escape_markdown(discord.utils.escape_mentions(m.content))
+        body += "\n\n**Message**\n" + preview[:1350] + ("…" if len(preview) > 1350 else "")
+        files.append(discord.File(io.BytesIO(m.content.encode("utf-8")), filename=f"message-{mid}.txt"))
+    if not m.attachments and not m.content:
+        body += "\nNo text or files available."
+    for a in m.attachments:
+        entry = uploads.get((mid, a.id))
+        data = await asyncio.shield(entry[1]) if entry else None
+        forget((mid, a.id))
+        limit = min(MAX_FILE, g.filesize_limit)
+        if data is None and a.size <= limit:
+            try:
+                data = await asyncio.wait_for(a.read(use_cached=True), timeout=5)
+            except Exception:
+                data = None
+        label = discord.utils.escape_markdown(discord.utils.escape_mentions(a.filename))[:125]
+        available = data is not None and len(data) == a.size and a.size <= limit
+        body += f"\n📎 {label} · {a.size:,} bytes" + ("" if available else " • unavailable or too large")
+        if available:
+            files.append(discord.File(io.BytesIO(data), filename=a.filename, spoiler=True))
+    if not v.watched(d, source) or v.room(d, g, "message-logs") != dest:
+        return
+    # Bound each request and keep the evidence label even if an upload is rejected.
+    batches = [[]]
+    for f in files:
+        if (
+            len(batches[-1]) == 10
+            or sum(x.fp.getbuffer().nbytes for x in batches[-1]) + f.fp.getbuffer().nbytes > MAX_FILE
+        ):
+            batches.append([])
+        batches[-1].append(f)
+    for idx, batch in enumerate(batches):
+        if v.room(d, g, "message-logs") != dest:
+            return
+        detail = body if not idx else f"More files • message `{mid}`"
+        try:
+            await dest.send(
+                embed=v.card("🗑 Message deleted", detail, True),
+                files=batch,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        except discord.HTTPException:
+            await v.log(
+                d,
+                g,
+                "message-logs",
+                "Deleted",
+                detail + "\n⚠ Upload failed. Check Attach Files and file limits.",
+            )
+            if not idx and m.content and len(preview) > 1350:
+                for start in range(1350, len(preview), 3600):
+                    await v.log(
+                        d, g, "message-logs", f"Message {mid} continued", preview[start : start + 3600]
+                    )
+
+
 @client.event
 async def on_raw_message_delete(p):
-    if p.guild_id == G.id and str(p.channel_id) in v.get(d, "watch").split():
+    if p.guild_id == G.id:
         g = client.get_guild(G.id)
         if g:
-            await v.log(d, g, "message-logs", "Deleted", f"<#{p.channel_id}> · {p.message_id}")
+            await deleted(g, p.channel_id, p.message_id, p.cached_message)
+
+
+@client.event
+async def on_raw_bulk_message_delete(p):
+    if p.guild_id == G.id:
+        g = client.get_guild(G.id)
+        if g:
+            cached = {m.id: m for m in p.cached_messages}
+            for mid in sorted(p.message_ids):
+                await deleted(g, p.channel_id, mid, cached.get(mid))
 
 
 @client.event

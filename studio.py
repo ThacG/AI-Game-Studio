@@ -20,7 +20,7 @@ from logic import submit
 PANELS = {
     "employee-ranks": (
         "🏅 Employee ranks",
-        "Chat in eligible public rooms to earn **5 XP at most once per minute** across the server. Repeats and commands earn nothing. Each **100 XP** adds a level.\n\n"
+        "Chat in eligible public rooms to earn **1–10 XP once per minute** across the server. Each 10 letters earns 1 XP, rounded up. Use at least two different letters. Repeats, commands, links and attachments earn nothing. Each **100 XP** adds a level.\n\n"
         + "\n".join(f"**Level {level}** · {name}" for level, name in v7core.LEVELS.items())
         + "\n\nCheck your progress with `/rank` or see the top employees with `/leaderboard`. Ranks are cosmetic and grant no staff access.",
     ),
@@ -30,7 +30,7 @@ PANELS = {
     ),
     "rules": (
         "📜 Employee handbook",
-        "**01** Be respectful. No harassment or discrimination.\n**02** No spam, scams, exploits or unsafe content.\n**03** Keep personal details, passwords and tokens out of Discord.\n**04** Use the right channels. Isla helps keep the server safe. Use /new for private reports or appeals. Eligible public chat earns at most 5 XP per minute. Commands, badges and repeat posts earn none. Use /rank for levels. Staff can export tickets. Use /notifications for feedback DMs.\n\nSuggestions and votes store text and Discord IDs until removed by the owner. Ask a founder for deletion. AI chat may use an external provider.",
+        "**01** Be respectful. No harassment or discrimination.\n**02** No spam, scams, exploits or unsafe content.\n**03** Keep personal details, passwords and tokens out of Discord.\n**04** Use the right channels. Isla helps keep the server safe. Use /new for private reports or appeals. Eligible public chat earns at most 10 XP per minute. Isla can copy deleted public posts and files to private moderation logs. Commands, badges and repeat posts earn none. Use /rank for levels. Staff can export tickets. Use /notifications for feedback DMs.\n\nSuggestions and votes store text and Discord IDs until removed by the owner. Ask a founder for deletion. AI chat may use an external provider.",
     ),
     "faq": (
         "❓ Frequently asked questions",

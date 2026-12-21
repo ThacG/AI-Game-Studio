@@ -260,6 +260,33 @@ async def transcript(c, t):
     return discord.File(io.BytesIO(data), filename=f"support-{t['id']}.html")
 
 
+class ClosedActions(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label="Delete ticket", style=discord.ButtonStyle.danger, custom_id="v7:ticket:delete")
+    async def delete_ticket(self, i, button):
+        await handle(i, "delete")
+
+
+class ConfirmDelete(discord.ui.View):
+    def __init__(self, who, channel, ticket_id, closed):
+        super().__init__(timeout=60)
+        self.who, self.channel, self.key = who, channel, (ticket_id, closed)
+
+    @discord.ui.button(label="Permanently delete", style=discord.ButtonStyle.danger)
+    async def confirm(self, i, button):
+        if i.user.id != self.who or i.channel.id != self.channel:
+            return await v.reply(i, "Wrong ticket", "Start again in the original room.")
+        self.stop()
+        await handle(i, "delete", "confirm", expected=self.key)
+
+    @discord.ui.button(label="Cancel")
+    async def cancel(self, i, button):
+        self.stop()
+        await i.response.edit_message(content="Ticket kept.", embed=None, view=None)
+
+
 async def close(c, t, actor):
     # Keep access for rating and reopen. Freeze requester and added participants.
     for m, p in list(c.overwrites.items()):
@@ -276,15 +303,16 @@ async def close(c, t, actor):
     await c.send(
         embed=v.card(
             "Shift complete",
-            f"Use /rate to review support or /reopen for follow-up. This room expires in {config('retention',14)} days.",
-        )
+            f"Use /rate to review support or /reopen for follow-up. This room expires in {config('retention',14)} days. Founders can delete it early. Save /transcript first.",
+        ),
+        view=ClosedActions(),
     )
     await refresh(c)
     await record(c.guild, t, "Closed", actor)
 
 
 @v.guard
-async def handle(i, a, text="", member=None):
+async def handle(i, a, text="", member=None, *, expected=None):
     v.require(v.home(i.guild))
     await i.response.defer(ephemeral=True, thinking=True)
     async with lock:
@@ -317,12 +345,19 @@ async def handle(i, a, text="", member=None):
             update(n, rating=int(text))
             return await v.reply(i, "Thank you", "⭐" * int(text))
         if a == "delete":
-            v.require(
-                v.owner(i) and t["closed"] and text == "confirm",
-                "Founder only. Close first, then use /delete confirm:True.",
-            )
-            await expire(c, t)
-            return await v.reply(i, "Removed", f"Ticket #{n} removed.")
+            v.require(v.owner(i), "Only founders can delete tickets.")
+            v.require(t["stage"] == "closed" and t["closed"], "Close this ticket first.")
+            v.require(expected is None or expected == (n, t["closed"]), "Ticket changed. Review it again.")
+            if text != "confirm":
+                return await v.reply(
+                    i,
+                    f"Delete ticket #{n:04}?",
+                    "This permanently removes this channel and staff notes. Export /transcript first if needed. Confirm within 60 seconds.",
+                    view=ConfirmDelete(u.id, c.id, n, t["closed"]),
+                )
+            await expire(c, t, actor=u.id)
+            await record(i.guild, t, "Deleted", u.id)
+            return
         if a == "reopen":
             v.require(t["closed"], "This ticket is still active.")
             if mine:
@@ -407,7 +442,8 @@ async def handle(i, a, text="", member=None):
         await v.reply(i, "Ticket updated", f"#{n:04} • {a.replace('_',' ').title()}")
 
 
-async def expire(c, t):
+async def expire(c, t, actor=None):
+    v.require(t["stage"] == "closed" and t["closed"], "Close this ticket first.")
     v.require(
         (c.category_id == config("category:cases", 0) or v.get(d, "casecat:" + str(c.category_id)))
         and c.topic == f"Double6 support #{t['id']} • private",
@@ -416,7 +452,7 @@ async def expire(c, t):
     v.require(
         c.overwrites_for(c.guild.default_role).view_channel is False, "Visibility changed. Review manually."
     )
-    await c.delete(reason="Closed ticket retention")
+    await c.delete(reason=f"Closed ticket deleted by {actor}" if actor else "Closed ticket retention")
     scrub(t["id"])
 
 

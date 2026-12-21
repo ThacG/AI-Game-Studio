@@ -133,9 +133,142 @@ class Checks(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(community.activity(d, 1, "Another floor opened", 178))
             self.assertTrue(community.activity(d, 1, "Another floor opened", 179))
             self.assertFalse(community.activity(d, 1, "a CHICKEN has ARRIVED!!!! 242", 240))
-            self.assertEqual(community.score(d, 1), 10)
+            self.assertEqual(community.score(d, 1), 4)
             self.assertNotIn("chicken", str(d.execute("SELECT * FROM chat_levels").fetchall()))
             d.close()
+
+    async def test_xp_delivery(self):
+        c = Entity("general", guild=self.g, id=72, permissions_for=lambda _: O(view_channel=True))
+        v.put(self.d, "watch", "72 73")
+        v.put(self.d, "support-on", 1)
+        m = O(
+            guild=self.g,
+            channel=c,
+            author=self.people[55],
+            webhook_id=None,
+            attachments=[],
+            mention_everyone=False,
+            raw_mentions=[],
+            content="hi",
+        )
+        with (
+            patch.object(b, "intents", O(message_content=True)),
+            patch.object(community, "roles", new_callable=AsyncMock) as sync,
+            patch.object(social, "listen", new_callable=AsyncMock, return_value=True),
+        ):
+            await b.client.on_message(m)
+            self.assertEqual(community.score(self.d, 55), 1)
+            self.assertIn("Next award", community.xp_status(b, c, 55))
+            m.content = "A different message"
+            c.id = 73
+            await b.client.on_message(m)
+            self.assertEqual(community.score(self.d, 55), 1)
+            self.d.execute("UPDATE chat_levels SET last=0,total=399")
+            self.d.commit()
+            await b.client.on_message(m)
+            self.assertEqual(community.score(self.d, 55), 401)
+            self.assertEqual(sync.await_count, 2)
+            c.id = 74
+            self.assertIn("no XP", community.xp_status(b, c, 55))
+
+    def test_xp_scaling(self):
+        for uid, (text, points) in enumerate(
+            [
+                ("ok", 1),
+                ("你好", 1),
+                ("ten letters", 1),
+                ("eleven chars", 2),
+                ("a" * 300, 0),
+                (
+                    "the quick brown fox jumps over the lazy dog and then a chicken followed the elevator into a different supermarket today",
+                    10,
+                ),
+            ]
+        ):
+            self.assertEqual(community.activity(self.d, uid, text, 100), points)
+
+    async def test_closed_delete(self):
+        n = service.book(self.d, 88, "general")
+        c = Entity(
+            "support",
+            id=670,
+            category_id=56,
+            guild=self.g,
+            topic=f"Double6 support #{n} • private",
+            overwrites={self.g.default_role: discord.PermissionOverwrite(view_channel=False)},
+            delete=AsyncMock(),
+            send=AsyncMock(),
+        )
+        service.update(n, stage="open", channel=c.id)
+        v.put(self.d, "category:cases", 56)
+        await service.handle(self.interaction(55, c), "delete", "confirm")
+        c.delete.assert_not_called()
+        with patch.object(service, "refresh", new_callable=AsyncMock):
+            await service.close(c, service.ticket(c), 88)
+        view = c.send.await_args.kwargs["view"]
+        self.assertTrue(view.is_persistent())
+        await service.handle(self.interaction(77, c), "delete", "confirm")
+        c.delete.assert_not_called()
+        i = self.interaction(55, c)
+        await view.children[0].callback(i)
+        confirm = i.followup.send.await_args.kwargs["view"]
+        service.update(n, stage="open", closed=None)
+        await confirm.children[0].callback(i)
+        c.delete.assert_not_called()
+        service.update(n, stage="closed", closed=v.now())
+        await service.handle(i, "delete")
+        await i.followup.send.await_args.kwargs["view"].children[0].callback(i)
+        c.delete.assert_awaited_once()
+        self.assertEqual(
+            self.d.execute("SELECT uid,channel,stage FROM helpdesk").fetchone(), (None, None, "expired")
+        )
+
+    async def test_deleted_evidence(self):
+        g = self.g
+        g.filesize_limit = 10 * 1024**2
+        source = Entity("general", id=71, guild=g, permissions_for=lambda _: O(view_channel=True))
+        log = Entity(
+            "message-logs",
+            id=72,
+            guild=g,
+            send=AsyncMock(),
+            overwrites={g.default_role: discord.PermissionOverwrite(view_channel=False)},
+        )
+        g.channels.extend([source, log])
+        v.put(self.d, "watch", "71")
+        v.put(self.d, "room:message-logs", 72)
+        a = O(filename="cat.png", id=32, size=4, read=AsyncMock(return_value=b"abcd"))
+        m = O(
+            guild=g,
+            channel=source,
+            id=1234,
+            author=self.people[88],
+            webhook_id=None,
+            content="**hello** @everyone\n你好  " * 100,
+            attachments=[a],
+        )
+        await isla.on_message(m)
+        with patch.object(isla.client, "get_guild", return_value=g):
+            await isla.on_raw_message_delete(
+                O(guild_id=123, channel_id=71, message_id=m.id, cached_message=m)
+            )
+            files = log.send.await_args.kwargs["files"]
+            self.assertEqual([f.fp.read() for f in files], [m.content.encode(), b"abcd"])
+            self.assertTrue(files[1].spoiler)
+            self.assertFalse(isla.uploads)
+            a.read.assert_awaited_once_with()
+            await isla.on_raw_bulk_message_delete(
+                O(guild_id=123, channel_id=71, message_ids={22, 23}, cached_messages=[])
+            )
+            self.assertEqual(log.send.await_count, 3)
+            self.assertIn("unavailable", log.send.await_args.kwargs["embed"].description)
+            log.overwrites[g.default_role].view_channel = True
+            await isla.deleted(g, 71, m.id, m)
+            self.assertEqual(log.send.await_count, 3)
+            log.overwrites[g.default_role].view_channel = False
+            source.permissions_for = lambda _: O(view_channel=False)
+            await isla.deleted(g, 71, m.id, m)
+            self.assertEqual(log.send.await_count, 3)
 
     def test_leveling(self):
         for text in (

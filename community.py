@@ -28,8 +28,9 @@ def activity(d, user, raw, stamp):
         return False
     body = re.sub(r"<[^>]+>", "", folded)
     letters = "".join(c for c in body if c.isalpha())
-    if len(letters) < 8 or len(set(letters)) < 5 or re.search(r"(.{1,20})\1{3,}", letters):
+    if len(set(letters)) < 2 or re.search(r"(.{1,20})\1{3,}", letters):
         return False
+    points = min(10, (len(letters) + 9) // 10)
     digest = hashlib.sha256(letters.encode()).hexdigest()[:24]
     with d:
         d.execute("BEGIN IMMEDIATE")
@@ -39,9 +40,9 @@ def activity(d, user, raw, stamp):
             return False
         d.execute(
             "INSERT OR REPLACE INTO chat_levels VALUES(?,?,?,?)",
-            (user, total + 5, stamp, " ".join([digest, *history.split()[:9]])),
+            (user, total + points, stamp, " ".join([digest, *history.split()[:9]])),
         )
-    return True
+    return points
 
 
 def badge(d, uid, source):
@@ -87,6 +88,25 @@ async def roles(d, m):
             await m.add_roles(r, reason="Released contribution")
 
 
+def xp_status(b, channel, user):
+    d = b.db
+    if v.get(d, "pause") == "1":
+        return "Studio automation is paused."
+    if v.get(d, "support-on") != "1" or not v.get(d, "watch"):
+        return "No active XP rooms. Ask a founder to confirm /setup_v7."
+    if v.get(d, "xp", "1") != "1":
+        return "Chat XP is disabled in /studio_setting."
+    if not b.intents.message_content:
+        return "Enable Message Content Intent for Yuki and set YUKI_XP=1 in Railway."
+    if not v.watched(d, channel):
+        return "This room earns no XP. Try a monitored public room such as #general."
+    row = d.execute("SELECT last FROM chat_levels WHERE uid=?", (user,)).fetchone()
+    wait = row[0] + 60 - v.now() if row else 0
+    if wait > 0:
+        return f"Next award available in {wait}s across all rooms."
+    return "Ready here. Send fresh text with at least two distinct letters. Commands, repeats, links and attachments earn no XP."
+
+
 def profile(d, user):
     total = score(d, user)
     level, step = rank(total)
@@ -103,7 +123,7 @@ def profile(d, user):
         if d.execute("SELECT 1 FROM xp WHERE uid=? AND source LIKE ?", (user, key + ":%")).fetchone()
     ]
     return (
-        f"Activity only • 5 XP per minute at most. Badges grant no XP.\n<@{user}> • **{v.LEVELS[step]}**\nLevel {level} · {total} XP\n"
+        f"Activity only • 1–10 XP once per minute • 1 XP per 10 letters, rounded up. Badges grant no XP.\n<@{user}> • **{v.LEVELS[step]}**\nLevel {level} · {total} XP\n"
         + ("Maximum level" if level == 100 else f"{100-total%100} XP to next level")
         + "\n\n"
         + (" · ".join(medals) or "Earn badges with accepted ideas, playtests and events.")
@@ -187,9 +207,10 @@ async def chat(b, m):
         or v.get(d, "xp", "1") != "1"
     ):
         return
-    if activity(d, m.author.id, m.content, v.now()):
+    gained = activity(d, m.author.id, m.content, v.now())
+    if gained:
         total = score(d, m.author.id)
-        if total % 100 == 0 or total == 5:
+        if total == gained or rank(total)[1] != rank(total - gained)[1]:
             try:
                 await roles(d, m.author)
             except discord.HTTPException:
@@ -306,7 +327,8 @@ def register(b):
         @cmd(a, "Check employee level, badges and progress")
         async def show(i: discord.Interaction, member: discord.Member = None):
             who = member or i.user
-            await v.reply(i, "🪪 Employee card", profile(d, who.id))
+            hint = "" if member else "\n\n**Chat XP** • " + xp_status(b, i.channel, who.id)
+            await v.reply(i, "🪪 Employee card", profile(d, who.id) + hint)
             if not member and v.get(d, "support-on") and v.get(d, "pause") != "1":
                 await roles(d, who)
 
