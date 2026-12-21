@@ -1,6 +1,6 @@
 """Yuki • private ticket reviews and opt-in Discord server provisioning."""
 
-import sys
+import sys, arcade
 import studio, service, community, founder, v7core
 import social
 import os
@@ -38,6 +38,7 @@ INFO, COMMUNITY, IDEAS, LIVE, PRIVATE = (
     "🔒 MANAGEMENT",
 )
 LAYOUT = {
+    "🎮 CONTRACT CHAOS": "🎮・arcade 🏆・leaderboards 🎖️・achievements 🛒・gg-shop 📅・daily-contracts 🌟・hall-of-fame",
     social.DEPT: "❄️・community-management 🧭・project-management 🛠・programming 🎨・art-and-design 🧪・quality-assurance 📈・analytics",
     INFO: "👋・welcome 📖・about-doubleg 🎭・roles 🏅・employee-ranks 📜・rules 📢・announcements 📰・patch-notes ❓・faq 🤖・meet-the-developers",
     COMMUNITY: "💬・general 🎮・game-discussion 📸・media 😂・memes 🤝・looking-for-group 🤖・talk-to-yuki",
@@ -73,7 +74,7 @@ class Client(discord.Client):
     async def on_ready(self):
         v7core.spawn(self, service.upkeep)
         social.ready(self, "yuki", db, guild.id, owner)
-        print("StudioRelay online • Yuki 7.0", flush=True)
+        print("StudioRelay online • Yuki 8.0", flush=True)
 
 
 intents = discord.Intents.none()
@@ -128,13 +129,13 @@ async def yuki(i: discord.Interaction):
         inline=False,
     )
     e.add_field(
-        name="❄️ Yuki 7.0",
+        name="❄️ Yuki 8.0",
         value="`/ask` Private AI chat · `/forget` Clear memory\n`/my_tickets` Your votes and requests · `/alerts` Notification roles\n`!yuki help` Public tips · **roles** Alert buttons",
         inline=False,
     )
     e.add_field(
         name="🎫 Help centre",
-        value="/support · /new · /support_list · /ticket_help\n/rank · /leaderboard · /trending · /notifications",
+        value="/support · /new · /support_list · /ticket_help\n/arcade · /rank · /leaderboard · /trending · /notifications",
         inline=False,
     )
     if authorised(i):
@@ -145,7 +146,7 @@ async def yuki(i: discord.Interaction):
         )
         e.add_field(
             name="🔑 Founder tools",
-            value="`/queue` Review tickets\n`/decide` Decide by ID\n`/setup_server` Preview server layout\n/setup_v7 • Support and moderation · /control • Founder desk",
+            value="`/queue` Review tickets\n`/decide` Decide by ID\n`/setup_server` Preview server layout\n/setup_v8 • Support and moderation · /control • Founder desk",
             inline=False,
         )
     await reply(i, e)
@@ -281,6 +282,12 @@ VOICE = {
 STAFF = ("Founder", "Moderator")
 TESTERS = (*STAFF, "Alpha Tester")
 ALERTS = ("Game Updates", "Playtest Alerts")
+ROLES.update(
+    {
+        name: 0x8855FF if k == "violet" else 0xFFBB22 if k == "gold" else 0x379CF9
+        for k, name in arcade.ROLES.items()
+    }
+)
 ROLES.update({"Game Updates": 0x78BBC9, "Playtest Alerts": 0xBB96EF})
 RANK_KEYS = {name: "rank:" + str(level) for level, name in v7core.LEVELS.items()}
 for name in RANK_KEYS:
@@ -401,8 +408,8 @@ def rules(g, title):
         everyone.view_channel = False
     else:
         everyone.view_channel = True
-        everyone.send_messages = title not in (INFO, LIVE)
-        if title in (INFO, LIVE):
+        everyone.send_messages = title not in (INFO, LIVE, "🎮 CONTRACT CHAOS")
+        if title in (INFO, LIVE, "🎮 CONTRACT CHAOS"):
             everyone.create_public_threads = False
             everyone.create_private_threads = False
             everyone.send_messages_in_threads = False
@@ -433,7 +440,7 @@ def preview(g, items):
     e = card(
         "🛗 Server setup  ·  Preview",
         f"**{len(roles)} roles  ·  {sum(c is None for _,c,_ in jobs)} categories  ·  {count} channels** to create\n"
-        "New public channels are visible to everyone. Information, Live Development and Support Center are read-only for members. Private text rooms start with founders, administrators and Yuki. Run /setup_v7 to link staff and enable chat XP, then /onboard for guides.",
+        "New public channels are visible to everyone. Information, Live Development and Support Center are read-only for members. Private text rooms start with founders, administrators and Yuki. Run /setup_v8 to link staff and enable chat XP, then /onboard for guides.",
     )
     for title, _, names in jobs:
         e.add_field(
@@ -492,6 +499,9 @@ async def create_missing(g, items):
             reason=reason,
         )
         current.append(created)
+        for k, label in arcade.ROLES.items():
+            if name == label:
+                v7core.put(db, "medal:" + k, created.id)
         if name in RANK_KEYS:
             v7core.put(db, RANK_KEYS[name], created.id)
         if name == "Inventor":
@@ -565,7 +575,7 @@ class Setup(discord.ui.View):
                     e = card(
                         "✅ Server setup complete",
                         f"Created **{len(roles)} roles** and **{sum(len(names) for _,_,names in jobs)} channels**.\n"
-                        "Review staff membership. Run /setup_v7 with Moderator and Support Staff, repeat with confirm=True, then /onboard. Keep Yuki above reward roles.",
+                        "Review staff membership. Run /setup_v8 with Moderator and Support Staff, repeat with confirm=True, then /onboard. Keep Yuki above reward roles.",
                         GREEN,
                     )
                     if skipped:
@@ -617,6 +627,7 @@ async def error(i, exc):
 studio.register(sys.modules[__name__])
 social.register(sys.modules[__name__])
 service.register(sys.modules[__name__])
+arcade.register(sys.modules[__name__])
 community.register(sys.modules[__name__])
 founder.recovery(sys.modules[__name__])
 

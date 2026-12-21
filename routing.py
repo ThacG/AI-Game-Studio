@@ -16,7 +16,7 @@ def choose(db, role, prompt, style="auto"):
     if style in ("journal", "meeting"):
         return Choice(LUNA, "low", "Sage journal" if style == "journal" else "Studio meeting")
     pin = db.execute("SELECT model FROM ai_models WHERE role=?", (role,)).fetchone()
-    if style == "quick" or (role == "yuki" and style!="standard"):
+    if style == "quick" or (role == "yuki" and style != "standard"):
         choice = Choice(LUNA, "low", "short answer")
     elif style == "standard":
         choice = Choice(SOL, "medium", "standard")
@@ -38,6 +38,9 @@ def choose(db, role, prompt, style="auto"):
             choice = Choice(LUNA, "low", "short analysis")
         else:
             choice = Choice(SOL, "medium" if len(t) > 250 or role == "atlas" else "low", "standard task")
+    row = db.execute("SELECT v FROM v7 WHERE k=?", ("effort:" + role,)).fetchone()
+    if row and row[0] in ("low", "medium", "high"):
+        choice = Choice(choice.model, row[0], "studio reasoning override")
     if pin:
         return Choice(pin[0], choice.effort, "pinned model")
     return choice

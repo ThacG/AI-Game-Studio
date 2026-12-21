@@ -1,12 +1,13 @@
-# V7 Discord commands
+# V8 Discord commands
 
 [Phone setup and permissions](README.md) · Brackets indicate optional fields. Run /access to check your role.
 
-## Yuki · 67 
+## Yuki · 69 
 
 | Command | Purpose |
 | --- | --- |
 | `/access [role]` | Check your own bot permissions, assigned roles and room setup |
+| `/arcade` | Collect GG, retry cosmetic roles and open Contract Chaos |
 | `/achievements [member]` | Check employee level, badges and progress |
 | `/add member` | Ticket • Add a member |
 | `/ai_model bot model` | Founder • Switch one bot's OpenAI model without resetting its allowance |
@@ -55,6 +56,7 @@
 | `/restore_preview [number]` | Founder • Compare the saved structure with Discord without changing it |
 | `/resume` | Ticket • Resume in the current support room |
 | `/setup_server` | Founder • Preview and create missing categories, channels and roles |
+| `/setup_v8 [moderator] [support_staff] [confirm]` | Founder • Configure support and moderation after /setup_server. The V7 command remains an alias. |
 | `/setup_v7 [moderator] [support_staff] [confirm]` | Founder • Preview support, ticket staff, moderation channels and cosmetic ranks |
 | `/staff_note text` | Ticket • Staff Note |
 | `/status` | Founder • Check optional features and command availability |
@@ -188,4 +190,3 @@
 | `/sage_log batch started completed extracted` | Founder • Log a unique batch of playtest runs, without player identifiers |
 | `/sage_note decision` | Founder • Include a non-sensitive decision in the next session summary |
 | `/sage_remove batch confirm` | Founder • Remove a mistaken manual batch by its exact label |
-

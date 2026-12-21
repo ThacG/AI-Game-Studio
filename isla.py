@@ -1152,7 +1152,7 @@ async def patrol(g):
 async def on_ready():
     v.put(d, "isla", client.user.id)
     v.spawn(client, patrol)
-    print("Isla online • Security V7", flush=True)
+    print("Isla online • Security V8", flush=True)
 
 
 async def sync():

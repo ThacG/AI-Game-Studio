@@ -8,6 +8,7 @@ from typing import Literal
 import discord
 from discord import app_commands
 import ai_hub as hub
+import v7core
 
 
 def dollars(amount):
@@ -33,7 +34,7 @@ def dashboard(b):
     period = hub.current(db)
     if hub.mode() != "openai":
         return b.card(
-            "Studio V7 • OpenAI inactive",
+            "Studio V8 • OpenAI inactive",
             "Legacy calls are outside this ledger. Use STUDIO_AI_MODE=openai to enable the budget controls.",
             b.GOLD,
         )
@@ -46,29 +47,28 @@ def dashboard(b):
         totals = hub.stats(db, pid)
         total = sum(v[0] for v in totals.values())
         held = sum(v[2] for v in totals.values())
-        state = (
-            "Expired" if time.time() >= end else "Paused" if paused else "Active" if live else "No key"
-        )
+        state = "Expired" if time.time() >= end else "Paused" if paused else "Active" if live else "No key"
         status += f"\n**{state}** · Ends <t:{end}:f>\n**{dollars(total)} / {dollars(hub.cap(credit))}** allocated · includes {dollars(held)} held\n5% safety buffer · Grant entered {dollars(credit)}"
         latest = db.execute(
             "SELECT role,status,model,effort FROM ai_calls LEFT JOIN ai_routes ON ai_calls.id=ai_routes.call WHERE period=? ORDER BY ai_calls.id DESC LIMIT 1",
             (pid,),
         ).fetchone()
         if latest:
-            status += f"\nLast request · {latest[0].title()} · {latest[1]} · {latest[2]} · {latest[3] or 'legacy'}"
+            status += (
+                f"\nLast request · {latest[0].title()} · {latest[1]} · {latest[2]} · {latest[3] or 'legacy'}"
+            )
         status += "\nUse `/budget action:pause` or `resume`. In-flight calls may finish."
     if not period or period[1] <= time.time():
-        status += (
-            "\n**Paid calls locked** · Use `/budget_start` only after verifying your available credits."
-        )
-    card = b.card("💳 Studio V7 • AI budget", status)
+        status += "\n**Paid calls locked** · Use `/budget_start` only after verifying your available credits."
+    card = b.card("💳 Studio V8 • AI budget", status)
     for role, (_, weight) in hub.TEAM.items():
         total, n, held = totals.get(role, (0, 0, 0))
-        limit = hub.cap(credit, role)
+        limit = hub.role_limit(db, credit, role)
         percent = (100 * total // limit) if limit else 0
         bar = "🟠" if percent >= 75 else "🔵" if percent >= 50 else "⚪"
         pin = db.execute("SELECT model FROM ai_models WHERE role=?", (role,)).fetchone()
         model = pin[0] if pin else "Auto"
+        weight = v7core.get(db, "quota:" + role, weight)
         value = f"`{model}` · {weight}% share"
         if period:
             value += f"\n{dollars(total)} / {dollars(limit)} · {percent}% · {n} calls"
@@ -129,9 +129,7 @@ def register(b):
         guild=b.guild,
         description="Founder • Allow the last held request once, up to $0.20. Retry it within five minutes of submission.",
     )
-    async def budget_approve(
-        i: discord.Interaction, bot: Literal["atlas", "nova", "mira", "echo", "sage"]
-    ):
+    async def budget_approve(i: discord.Interaction, bot: Literal["atlas", "nova", "mira", "echo", "sage"]):
         if not b.authorised(i):
             return await b.denied(i)
         row = hub.approve(b.db, bot)
@@ -214,10 +212,9 @@ async def notify(b):
         owner = b.client.get_user(b.owner) or await b.client.fetch_user(b.owner)
         await owner.send(
             embed=b.card(
-                "🟠 Studio V7 • Budget alert",
+                "🟠 Studio V8 • Budget alert",
                 "\n".join(
-                    f"**{scope.title()}** reached {level}% of its estimated limit."
-                    for scope, level in rows
+                    f"**{scope.title()}** reached {level}% of its estimated limit." for scope, level in rows
                 )
                 + "\nReview /budget in your server. Use /budget action:pause to stop new OpenAI calls.",
                 b.GOLD,

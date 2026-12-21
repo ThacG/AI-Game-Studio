@@ -30,13 +30,14 @@ def activity(d, user, raw, stamp):
     letters = "".join(c for c in body if c.isalpha())
     if not letters or (len(letters) > 1 and len(set(letters)) == 1) or re.search(r"(.{1,20})\1{3,}", letters):
         return False
-    points = min(10, 5 + len(letters) // 4)
+    lo, hi = int(v.get(d, "minxp", 5)), int(v.get(d, "maxxp", 10))
+    points = lo + min(20, len(letters)) * (hi - lo) // 20
     digest = hashlib.sha256(letters.encode()).hexdigest()[:24]
     with d:
         d.execute("BEGIN IMMEDIATE")
         previous = d.execute("SELECT total,last,hashes FROM chat_levels WHERE uid=?", (user,)).fetchone()
         total, last, history = previous or (0, -60, "")
-        if stamp - last < 60 or digest in history.split():
+        if stamp - last < int(v.get(d, "cool", 60)) or digest in history.split():
             return False
         d.execute(
             "INSERT OR REPLACE INTO chat_levels VALUES(?,?,?,?)",
@@ -101,7 +102,7 @@ def xp_status(b, channel, user):
     if not v.watched(d, channel):
         return "This room earns no XP. Try a monitored public room such as #general."
     row = d.execute("SELECT last FROM chat_levels WHERE uid=?", (user,)).fetchone()
-    wait = row[0] + 60 - v.now() if row else 0
+    wait = row[0] + int(v.get(d, "cool", 60)) - v.now() if row else 0
     if wait > 0:
         return f"Next award available in {wait}s across all rooms."
     return "Ready here. Send fresh text with at least one letter. Commands, repeats, links and attachments earn no XP."

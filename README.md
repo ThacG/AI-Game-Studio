@@ -1,17 +1,21 @@
-# DoubleG Studio V7 • You Asked For This!
+# DoubleG Studio V8 • You Asked For This!
 
 👑 **Thac and Mint** · Studio founders
 
 [All Discord commands](COMMANDS.md) · [Game repository](https://github.com/ThacG/You-Asked-For-This) · [API budget](#activate-from-discord-on-your-phone) · [Yuki setup permissions](#server-setup-on-your-phone)
 
-## Upgrade V6 from your phone
+## Upgrading a running studio
 
-1. Keep one Railway replica, the existing persistent volume, DB_PATH, GUILD_ID, OWNER_ID, all six tokens, provider and GitHub settings. Back up the volume before updating. Deploy main with the Dockerfile and `python launch.py`. New tables are additive. Check **Yuki 7.0**. The original six can start without Isla.
+Start with [V8 setup and reward rules](V8.md) and [future work](FUTURE.md). The older setup walkthrough below is for first-time installations.
+
+## First installation from your phone
+
+1. Keep one Railway replica, the existing persistent volume, DB_PATH, GUILD_ID, OWNER_ID, all six tokens, provider and GitHub settings. Back up the volume before updating. Deploy main with the Dockerfile and `python launch.py`. New tables are additive. Check **Yuki 8.0**. The original six can start without Isla.
 2. Use a dedicated **Founder** role held only by the trusted founders. The server owner can run `/access role:Founder` and copy the numeric ID. In Railway set `FOUNDER_ROLE_ID` to that number. Each holder can control all seven apps including private reports, moderation, approval of spending and merges. Check role members and who can grant it. Do not bind a public, managed, XP or self-service role. No Discord Administrator permission is needed. Use the existing server owner's user ID for OWNER_ID as recovery. Matching names alone never unlock bot commands. Optional budget alerts and Atlas daily DMs still go to the recovery owner.
 3. Install Isla in the same server using bot and applications.commands. Enable **Server Members Intent** and **Message Content Intent** on Isla before adding `ISLA_TOKEN` in Railway. For the original six keep Message Content on with `STUDIO_CHAT=1`. Yuki also needs Server Members for `YUKI_WELCOME=1`. Keep public AI off unless explicitly wanted. Only put secrets in Railway.
 4. Give Isla View Channels, Send Messages, Embed Links, Attach Files and Read Message History. For enabled features give Manage Messages, Moderate Members, Kick Members, Ban Members, Deafen Members, Manage Channels, Manage Roles and View Audit Log. Manage Server is optional for /native_filters. Keep Isla above regular members and below trusted staff. Keep Yuki's setup permissions including Manage Roles, Manage Channels, thread permissions, Attach Files and Read Message History. Both must be able to see their designated rooms.
-5. Redeploy and check all seven online. Have both founders run /access. Check with an ordinary member who should see Member. Run /setup_server and tap **Create missing items** if offered. This includes #employee-ranks, all eight cosmetic milestones, Support Staff, the four V7 categories and 14 support and moderation channels. Private Tickets starts empty. Review skipped matches and keep Yuki above the reward roles. Run /setup_v7 moderator:@Moderator support_staff:@Support Staff to preview access and link Founder access to existing restricted studio rooms. Repeat with the same options and confirm=True. Choose separate trusted moderator and support_staff roles, or omit both for founders only. This saves the selected role IDs, links Isla to moderation, and enables support and chat XP. To rotate staff membership, change who holds the role. Changing role IDs requires reviewing old Discord overwrites. Existing tickets retain their original access. Check Discord's role view after changes, including channel overrides. Review unmatched or customised rooms manually.
-6. Run /onboard and tap **Post or refresh panels**. The read-only #about-doubleg guide covers the studio, a sample round, all seven AI helpers and how to contribute. Tracked team, rules, FAQ, feedback, support and alert panels update in place. /onboard alone does not create rooms or grant staff rights. If the original department channels need linking, preview /connect_studio and repeat with confirm=True, including public_boards=True only if you want public progress cards. This links the original six. Isla uses /setup_v7 separately.
+5. Redeploy and check all seven online. Have both founders run /access. Check with an ordinary member who should see Member. Run /setup_server and tap **Create missing items** if offered. This includes #employee-ranks, all eight cosmetic milestones, Support Staff, the four V7 categories and 14 support and moderation channels. Private Tickets starts empty. Review skipped matches and keep Yuki above the reward roles. Run /setup_v8 moderator:@Moderator support_staff:@Support Staff to preview access and link Founder access to existing restricted studio rooms. Repeat with the same options and confirm=True. Choose separate trusted moderator and support_staff roles, or omit both for founders only. This saves the selected role IDs, links Isla to moderation, and enables support and chat XP. To rotate staff membership, change who holds the role. Changing role IDs requires reviewing old Discord overwrites. Existing tickets retain their original access. Check Discord's role view after changes, including channel overrides. Review unmatched or customised rooms manually.
+6. Run /onboard and tap **Post or refresh panels**. The read-only #about-doubleg guide covers the studio, a sample round, all seven AI helpers and how to contribute. Tracked team, rules, FAQ, feedback, support and alert panels update in place. /onboard alone does not create rooms or grant staff rights. If the original department channels need linking, preview /connect_studio and repeat with confirm=True, including public_boards=True only if you want public progress cards. This links the original six. Isla uses /setup_v8 separately.
 7. Verify /control, /diagnose and /ticket_health. Check a test /new general case, /claim, /staff_note, /transcript, /close, /rate and /reopen. Check a normal member cannot see someone else's case. Try /automod mode:observe confirm:True and review security-alerts before enabling enforcement. Use a private test server for destructive checks.
 
 ## Support
@@ -73,7 +77,7 @@ The GIFs are bundled with the Docker image. To regenerate them locally from the 
 
 ## First run with no credits
 
-Deploy main to the same Railway service with `python launch.py`, one replica and the existing persistent /data volume. Keep all configured bot tokens, OWNER_ID, GUILD_ID and DB_PATH. No new secrets are required for the local tools. Check for Yuki 7.0, Isla and five other workers. Follow the upgrade steps above for the new rooms.
+Deploy main to the same Railway service with `python launch.py`, one replica and the existing persistent /data volume. Keep all configured bot tokens, OWNER_ID, GUILD_ID and DB_PATH. No new secrets are required for the local tools. Check for Yuki 8.0, Isla and five other workers. Follow the upgrade steps above for the new rooms.
 
 1. In Discord as a founder, open Atlas's `/studio`. Use `/simulate scenario:new_enemy`. Approve, test, request a fix, retest and clear the rehearsal. Use the practice number with `/simulate resume` after a timeout. This is a scripted exercise with separate state, mock costs and no GitHub, API, live QA or publishing actions.
 2. Try `/route bot:nova task:fix a minor typo` and `/route bot:nova task:diagnose a replication race condition`. These previews are free.
@@ -112,7 +116,7 @@ For an approved proposal, preview `/game_pr` with your own non-sensitive brief. 
 
 ## Activate from Discord on your phone
 
-1. Deploy main to the existing Railway service. Keep one replica, the same /data volume, database path, Discord variables and Dockerfile command `python launch.py`. Back up the volume before changing production. Check for Yuki 7.0 in logs. The API budget itself requires no extra intents.
+1. Deploy main to the existing Railway service. Keep one replica, the same /data volume, database path, Discord variables and Dockerfile command `python launch.py`. Back up the volume before changing production. Check for Yuki 8.0 in logs. The API budget itself requires no extra intents.
 2. As a founder, run Yuki’s private `/budget`. Inspect the six allocations for free. Until activated, tickets, votes, exports, task tracking, design templates and QA records still work.
 3. After claiming the [API credit benefit](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions), check the **remaining USD grant and expiry** in [API Billing](https://platform.openai.com/settings/organization/billing/overview). For grant-only use, avoid paid balances, auto-recharge and paid invoicing. Use a dedicated project in the linked organisation. Other projects may spend the same grant.
 4. Create a [project API key](https://platform.openai.com/api-keys) with Responses access. Enter it **only** in Railway as `STUDIO_OPENAI_KEY` and apply the deployment. The launcher shares this one secret with the seven trusted workers. Each Discord token stays separate. No new AI URL or model variables needed.
@@ -198,7 +202,7 @@ Use a trusted provider supporting Bearer auth, messages, max_tokens and choices[
 
 ## Update Yuki alone
 
-Merge this release, keeping the current Railway service and settings. No new variables needed. Look for **StudioRelay online • Yuki 7.0** and run /yuki. After a successful guild command sync the four planning commands are removed from Yuki. Run /onboard again if old panels still describe Atlas as part of Yuki. Existing tickets, roles, rooms and task drafts remain intact.
+Merge this release, keeping the current Railway service and settings. No new variables needed. Look for **StudioRelay online • Yuki 8.0** and run /yuki. After a successful guild command sync the four planning commands are removed from Yuki. Run /onboard again if old panels still describe Atlas as part of Yuki. Existing tickets, roles, rooms and task drafts remain intact.
 
 ## Add Atlas later from a phone
 
@@ -215,7 +219,7 @@ No paid AI is required for ranking, status edits or basic task exports. Only in 
 ## Server setup on your phone
 
 1. Keep the service, Discord application and SQLite volume. Back up /data first. Keep YUKI_TOKEN, GUILD_ID, OWNER_ID and DB_PATH=/data/relay.db. OWNER_ID must be the actual Discord server owner's user ID for provisioning. Never paste credentials into Discord or GitHub.
-2. Merge this release and check Railway's active deployment for **StudioRelay online • Yuki 7.0**. If auto-deploy is disabled, deploy the latest main commit. No new variables are required for server setup. The migration adds SQLite tables and an index. Old tickets and votes stay in place.
+2. Merge this release and check Railway's active deployment for **StudioRelay online • Yuki 8.0**. If auto-deploy is disabled, deploy the latest main commit. No new variables are required for server setup. The migration adds SQLite tables and an index. Old tickets and votes stay in place.
 3. In Discord server settings give Yuki Manage Channels, Manage Roles, View Channels, Send Messages, Embed Links, Read Message History, Attach Files, Connect and Speak. For fresh read-only sections also allow Create Public Threads, Create Private Threads and Send Messages in Threads during setup. No Administrator. Position Yuki above the two alert roles and below privileged staff roles where possible.
 4. Run /setup_server. Check the preview and the members of Founder, Moderator and Alpha Tester before confirming. The two new alert roles should be created by Yuki. Existing alert roles are never adopted by name. Rename a conflicting manual role if needed. Rerun after a partial failure. Review skipped names manually. Existing channels, including insecure ones, are never automatically repaired or moved.
 5. Use Discord’s role preview or a normal test account to check the voice matrix below. Do not sync restricted rooms with their parent category. Assign staff and tester roles manually. Keep Manage Channels while operating the ticket desk. Keep Manage Roles for alert buttons.

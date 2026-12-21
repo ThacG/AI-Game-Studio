@@ -1,4 +1,4 @@
-"""Studio V7. Ledger amounts are integer micro-USD. No plaintext prompt or credential logging."""
+"""Studio V8. Ledger amounts are integer micro-USD. No plaintext prompt or credential logging."""
 
 import asyncio
 import hashlib
@@ -67,9 +67,7 @@ def migrate(db):
 
 
 def current(db):
-    return db.execute(
-        "SELECT id,expires,credit,paused FROM ai_period ORDER BY id DESC LIMIT 1"
-    ).fetchone()
+    return db.execute("SELECT id,expires,credit,paused FROM ai_period ORDER BY id DESC LIMIT 1").fetchone()
 
 
 def activate(db, cents, expires):
@@ -94,6 +92,12 @@ def select_model(db, role):
 def cost(model, inputs, outputs):
     a, b = RATES[model]
     return math.ceil(a * inputs + b * outputs)
+
+
+def role_limit(db, credit, role):
+    import v7core
+
+    return credit * 95 * int(v7core.get(db, "quota:" + role, TEAM[role][1])) // 10000
 
 
 def cap(credit, role=None):
@@ -137,7 +141,7 @@ def reserve(db, role, prefix, messages, route=None):
         totals = stats(db, pid)
         if sum(t[0] for t in totals.values()) + hold > cap(credit):
             return
-        if totals.get(role, (0,))[0] + hold > cap(credit, role):
+        if totals.get(role, (0,))[0] + hold > role_limit(db, credit, role):
             # Only the role cap may trigger a separately authorised local fallback.
             return FALLBACK
         if hold > 100000:
@@ -216,7 +220,7 @@ def settle(db, cid, data, state):
         credit = db.execute("SELECT credit FROM ai_period WHERE id=?", (pid,)).fetchone()[0]
         totals = stats(db, pid)
         for scope, spent in [(role, totals[role][0]), ("studio", sum(t[0] for t in totals.values()))]:
-            ceiling = cap(credit, None if scope == "studio" else role)
+            ceiling = cap(credit) if scope == "studio" else role_limit(db, credit, role)
             for level in (50, 75, 90):
                 if spent * 100 >= level * ceiling:
                     db.execute(
@@ -270,7 +274,8 @@ async def local_fallback(db, prefix, messages):
 async def respond(db, prefix, messages, style="auto", *, patch=False):
     role = prefix.rstrip("_").lower() or "yuki"
     import v7core
-    if v7core.get(db,"pause")=="1" or role not in TEAM or not configured(prefix) or mode() != "openai":
+
+    if v7core.get(db, "pause") == "1" or role not in TEAM or not configured(prefix) or mode() != "openai":
         return
     async with LOCK:
         route = routing.choose(db, role, messages[-1]["content"], style)
@@ -320,7 +325,7 @@ async def respond(db, prefix, messages, style="auto", *, patch=False):
                         "insufficient_quota",
                     ):
                         state = "credits exhausted"
-                    print(f"Studio V7 • {role} • API HTTP {status} • {state}", flush=True)
+                    print(f"Studio V8 • {role} • API HTTP {status} • {state}", flush=True)
                 return
             if data.get("status") != "completed":
                 state = "incomplete"

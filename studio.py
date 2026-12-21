@@ -18,10 +18,51 @@ from discord.ext import tasks
 from logic import submit
 
 PANELS = {
+    **{
+        slug: (title, body + "\nhttps://doublegstudios.netlify.app/" + path)
+        for slug, title, body, path in [
+            (
+                "arcade",
+                "🛗 Contract Chaos",
+                "Roll a shift, grab your targets and return to the lift. Bank or risk another floor. Try /arcade.",
+                "contracts",
+            ),
+            (
+                "gg-shop",
+                "🛒 GG Shop",
+                "Spend verified GG on cosmetics. Never exchange GG for real money. Use /arcade to sync roles.",
+                "hub",
+            ),
+            (
+                "achievements",
+                "🎖️ Achievements",
+                "Clear floors to unlock your crew. Contractor progress never changes chat XP.",
+                "hub",
+            ),
+            (
+                "daily-contracts",
+                "📅 Daily contract",
+                "Everyone gets the same starting crew, map and upgrades. Resets at midnight UTC.",
+                "contracts",
+            ),
+            (
+                "leaderboards",
+                "🏆 Shift records",
+                "Your best verified run counts. New competition every Monday UTC.",
+                "hub",
+            ),
+            (
+                "hall-of-fame",
+                "🌟 Hall of fame",
+                "Our weekly winner earns 2,000 GG. Ties go to the lowest Discord ID.",
+                "hub",
+            ),
+        ]
+    },
     "about-doubleg": ("📖 About DoubleG Studio", ""),
     "employee-ranks": (
         "🏅 Employee ranks",
-        "Chat in eligible public rooms to earn **5–10 XP once per minute** across the server. Even one letter earns 5 XP. Earn another point at 4, 8, 12, 16 and 20 letters. Repeats, commands, links and attachments earn nothing. The first level costs **100 XP**. Each level costs more and leftover XP carries over. There is no daily limit. Levels continue beyond 100. Elevator Legend is the final reward.\n\n"
+        "By default, chat in eligible public rooms to earn **5–10 XP once per minute** across the server. Even one letter earns 5 XP. Earn another point at 4, 8, 12, 16 and 20 letters. Repeats, commands, links and attachments earn nothing. The first level costs **100 XP**. Each level costs more and leftover XP carries over. There is no daily limit. Levels continue beyond 100. Elevator Legend is the final reward.\n\n"
         + "\n".join(
             f"**Level {level}** · {name} · {v7core.level_start(level):,} total XP"
             for level, name in v7core.LEVELS.items()
@@ -34,7 +75,7 @@ PANELS = {
     ),
     "rules": (
         "📜 Employee handbook",
-        "**01** Be respectful. No harassment or discrimination.\n**02** No spam, scams, exploits or unsafe content.\n**03** Keep personal details, passwords and tokens out of Discord.\n**04** Use the right channels. Isla helps keep the server safe. Use /new for private reports or appeals. Eligible public chat earns at most 10 XP per minute. Isla can copy deleted public posts and files to private moderation logs. Commands, badges and repeat posts earn none. Use /rank for levels. Staff can export tickets. Use /notifications for feedback DMs.\n\nSuggestions and votes store text and Discord IDs until removed by the owner. Ask a founder for deletion. AI chat may use an external provider.",
+        "**01** Be respectful. No harassment or discrimination.\n**02** No spam, scams, exploits or unsafe content.\n**03** Keep personal details, passwords and tokens out of Discord.\n**04** Use the right channels. Isla helps keep the server safe. Use /new for private reports or appeals. Eligible public chat earns rate-limited XP. Isla can copy deleted public posts and files to private moderation logs. Commands, badges and repeat posts earn none. Use /rank for levels. Staff can export tickets. Use /notifications for feedback DMs.\n\nSuggestions and votes store text and Discord IDs until removed by the owner. Ask a founder for deletion. AI chat may use an external provider.",
     ),
     "faq": (
         "❓ Frequently asked questions",
@@ -513,6 +554,11 @@ def greeting_card(g, user, joining):
             f"**{b.clean(user.display_name)}** has stepped out of the elevator.\n\nThanks for riding with us. I'll save you a spot on the next shift.",
         )
         e.colour = 0x9371D6
+    custom = v7core.get(b.db, "welcome8" if joining else "farewell8")
+    if custom:
+        e.description = custom.replace(
+            "{user}", f"<@{user.id}>" if joining else v7core.safe(user.display_name)
+        ).replace("{server}", b.clean(g.name))
     if g.member_count is not None:
         e.set_footer(text=f"{g.member_count:,} members • You Asked For This!")
     return e
@@ -648,7 +694,7 @@ def register(app):
         await b.reply(
             i,
             b.card(
-                "❄️ Yuki 7.0 • Systems",
+                "❄️ Yuki 8.0 • Systems",
                 "\n".join(("🟢 " if v else "⚪ ") + k for k, v in flags.items())
                 + f"\nPanels registered • {sum(bool(read(b.db,'feed:'+s)) for s in PANELS)}/{len(PANELS)}\nOpenAI spend and controls • `/budget`",
             ),

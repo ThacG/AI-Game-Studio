@@ -14,6 +14,9 @@ def connect(path):
     import v7core
 
     v7core.migrate(db)
+    import arcade
+
+    arcade.migrate(db)
     return db
 
 

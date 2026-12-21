@@ -4,6 +4,7 @@ import hmac, os, time, json, logging
 from collections import defaultdict
 from aiohttp import web
 import discord
+import arcade, controls
 import ai_hub, logic, community, v7core as v
 
 LOG = logging.getLogger("doubleg.web")
@@ -114,6 +115,7 @@ def panel(d, g, m):
                 d, "SELECT id,kind,body,state FROM tickets WHERE state='pending' ORDER BY id DESC LIMIT 30"
             ),
         )
+    info.update(controls.panel(d, g, m))
     return info
 
 
@@ -223,6 +225,9 @@ async def start(b):
         try:
             x = await req.json()
             v.require(isinstance(x, dict))
+            if x.get("action") == "public":
+                u = arcade.one(d, "SELECT uid FROM players WHERE visible=1 AND tag=?", str(x.get("tag", "")))
+                return web.json_response({"card": arcade.card(d, u) if u else None})
             uid = int(x["uid"])
             minute = int(time.time() // 60)
             if len(rate) > 1000:
@@ -233,7 +238,49 @@ async def start(b):
             v.require(rate[minute, uid] <= 40, "Wait a minute before trying again.")
             member = await g.fetch_member(uid)
             v.require(not member.bot and not member.pending, "Complete Discord membership screening.")
-            change(d, g, member, x)
+            a = x.get("action", "view")
+            if a != "view":
+                v.require(x.get("guild") == str(g.id), "Refresh your selected server.")
+            if a == "view" and x.get("clockIn") is True and v.get(d, "pause") != "1":
+                arcade.interact(d, uid, {"action": "clock"})
+            elif a in (
+                "clock",
+                "launch",
+                "finish",
+                "next",
+                "bank",
+                "share",
+                "friend",
+                "challenge",
+                "remove",
+                "buy",
+                "dress",
+                "publish",
+                "star",
+            ):
+                v.active(d)
+                arcade.interact(d, uid, x)
+            elif a in (
+                "open",
+                "ticket",
+                "comment",
+                "moderate",
+                "resolve",
+                "snapshot",
+                "restore",
+                "configure",
+            ):
+                if a in ("open", "ticket"):
+                    await controls.ticket(d, g, member, x)
+                else:
+                    controls.edit(d, g, member, x)
+                with d:
+                    d.execute(
+                        "INSERT INTO web_audit VALUES(?,?,unixepoch())",
+                        (str(uid), a + " " + str(x.get("kind", ""))[:20] + " " + str(x.get("id", ""))[:20]),
+                    )
+            else:
+                change(d, g, member, x)
             return web.json_response(panel(d, g, member), headers={"Cache-Control": "no-store"})
         except discord.NotFound:
             return web.json_response({"error": "Join the DoubleG Discord to sync your account."}, status=403)

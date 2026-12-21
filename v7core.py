@@ -1,4 +1,4 @@
-"""Shared SQLite state and explicit Discord access checks for V7."""
+"""Shared SQLite state and explicit Discord access checks for V8."""
 
 import asyncio, discord, json, time, os, hashlib, sqlite3, re
 from pathlib import Path
@@ -165,7 +165,7 @@ def card(title, body, gold=False):
         title=title[:250],
         description=str(body)[:3900] or "Nothing here yet.",
         colour=0xE6AD36 if gold else 0x658BFE,
-    ).set_footer(text=("⚖  Isla   •   Security" if gold else "❄  DoubleG Studio   •   V7"))
+    ).set_footer(text=("⚖  Isla   •   Security" if gold else "❄  DoubleG Studio   •   V8"))
 
 
 async def reply(i, title, body="", **kwargs):
@@ -327,7 +327,7 @@ async def loop(client, fn, delay=30):
                 if home(g):
                     await fn(g)
         except Exception as e:
-            print("V7", fn.__name__, type(e).__name__, flush=True)
+            print("V8", fn.__name__, type(e).__name__, flush=True)
         await asyncio.sleep(delay)
 
 

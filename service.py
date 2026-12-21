@@ -467,7 +467,8 @@ def scrub(n):
 def intake():
     return v.card(
         "❄️  Yuki  •  Support centre",
-        "Choose a category below. A private room opens after you submit.\n\n"
+        (v.get(d, "intake8") + "\n\n" if v.get(d, "intake8") else "")
+        + "Choose a category below. A private room opens after you submit.\n\n"
         + "\n".join(x[0] for x in FORMS.values())
         + "\n\nSupport handles bugs and general questions. Isla’s moderation team handles reports and appeals. Founders handle purchases and business. Server administrators can access all rooms. Never send credentials or payment details.\n\n"
         + f"Closed rooms expire after {config('retention',14)} days. Staff and requesters may export transcripts.",
@@ -648,7 +649,10 @@ async def provision(g, mod, support):
         c = studio.room(g, name)
         if c and c.permissions_for(g.default_role).view_channel:
             watch.append(str(c.id))
-    v.put(d, "watch", " ".join(watch))
+    if v.get(d, "support-on") == "1":
+        watch = v.get(d, "watch").split()
+    else:
+        v.put(d, "watch", " ".join(watch))
     for level, name in v.LEVELS.items():
         k = "rank:" + str(level)
         if not g.get_role(config(k, 0)) and not any(r.name == name for r in g.roles):
@@ -667,6 +671,12 @@ async def provision(g, mod, support):
 async def upkeep(g):
     import community
 
+    import arcade
+
+    try:
+        await arcade.upkeep(d, g)
+    except Exception as exc:
+        print("Arcade", type(exc).__name__, flush=True)
     if not v.get(d, "support-on") or v.get(d, "pause") == "1":
         return
     with d:
@@ -760,13 +770,15 @@ def register(app):
         if not confirm:
             return await v.reply(
                 i,
-                "V7 • Access preview",
+                "V8 • Access preview",
                 f"Founder access • {v.founder_role(i.guild) or 'server owner only'} including all private management and department rooms.\nPublic help panel, private tickets, staff rooms, moderation logs and cosmetic ranks. Enables XP in standard public rooms. No enforcement.\nModerator • {moderator or 'existing or founders only'}\nSupport • {support_staff or 'existing or founders only'}\nThese roles will see future cases in their group. Use trusted roles. Repeat with the same selections and confirm=True.",
             )
         await i.response.defer(ephemeral=True, thinking=True)
         async with lock:
             result = await provision(i.guild, moderator, support_staff)
         await v.reply(i, "Setup complete", result)
+
+    cmd("setup_v8", "Founder • Link ticket staff and set up V8 after /setup_server")(setup.callback)
 
     @cmd("ticket_settings", "Founder • Configure per-user limits, inactivity and channel retention")
     async def settings(
@@ -797,7 +809,7 @@ def register(app):
             i,
             "🪪 Access check",
             (f"Selected role • {role.mention}\nRole ID • `{role.id}`\n" if role else "")
-            + f"Access • **{name}** {staff}\nV7 support • {'active' if v.get(d,'support-on') else 'awaiting setup'}"
+            + f"Access • **{name}** {staff}\nV8 support • {'active' if v.get(d,'support-on') else 'awaiting setup'}"
             + (
                 f"\nFounder role • {bound.mention if bound else 'not linked'}\nMod role • {v.get(d,'mod','founders only')}\nSupport role • {v.get(d,'support','founders only')}"
                 if v.owner(i)
