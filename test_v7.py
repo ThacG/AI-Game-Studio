@@ -133,7 +133,7 @@ class Checks(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(community.activity(d, 1, "Another floor opened", 178))
             self.assertTrue(community.activity(d, 1, "Another floor opened", 179))
             self.assertFalse(community.activity(d, 1, "a CHICKEN has ARRIVED!!!! 242", 240))
-            self.assertEqual(community.score(d, 1), 4)
+            self.assertEqual(community.score(d, 1), 18)
             self.assertNotIn("chicken", str(d.execute("SELECT * FROM chat_levels").fetchall()))
             d.close()
 
@@ -149,7 +149,7 @@ class Checks(unittest.IsolatedAsyncioTestCase):
             attachments=[],
             mention_everyone=False,
             raw_mentions=[],
-            content="hi",
+            content="k",
         )
         with (
             patch.object(b, "intents", O(message_content=True)),
@@ -157,16 +157,16 @@ class Checks(unittest.IsolatedAsyncioTestCase):
             patch.object(social, "listen", new_callable=AsyncMock, return_value=True),
         ):
             await b.client.on_message(m)
-            self.assertEqual(community.score(self.d, 55), 1)
+            self.assertEqual(community.score(self.d, 55), 5)
             self.assertIn("Next award", community.xp_status(b, c, 55))
             m.content = "A different message"
             c.id = 73
             await b.client.on_message(m)
-            self.assertEqual(community.score(self.d, 55), 1)
+            self.assertEqual(community.score(self.d, 55), 5)
             self.d.execute("UPDATE chat_levels SET last=0,total=399")
             self.d.commit()
             await b.client.on_message(m)
-            self.assertEqual(community.score(self.d, 55), 401)
+            self.assertEqual(community.score(self.d, 55), 408)
             self.assertEqual(sync.await_count, 2)
             c.id = 74
             self.assertIn("no XP", community.xp_status(b, c, 55))
@@ -174,10 +174,20 @@ class Checks(unittest.IsolatedAsyncioTestCase):
     def test_xp_scaling(self):
         for uid, (text, points) in enumerate(
             [
-                ("ok", 1),
-                ("你好", 1),
-                ("ten letters", 1),
-                ("eleven chars", 2),
+                ("123 🎉", 0),
+                ("k", 5),
+                ("好", 5),
+                ("你好", 5),
+                ("hey!!", 5),
+                ("abcd", 6),
+                ("abcdefg", 6),
+                ("abcdefgh", 7),
+                ("abcdefghijk", 7),
+                ("abcdefghijkl", 8),
+                ("abcdefghijklmno", 8),
+                ("abcdefghijklmnop", 9),
+                ("abcdefghijklmnopqrs", 9),
+                ("abcdefghijklmnopqrst", 10),
                 ("a" * 300, 0),
                 (
                     "the quick brown fox jumps over the lazy dog and then a chicken followed the elevator into a different supermarket today",

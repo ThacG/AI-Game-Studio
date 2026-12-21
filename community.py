@@ -28,9 +28,9 @@ def activity(d, user, raw, stamp):
         return False
     body = re.sub(r"<[^>]+>", "", folded)
     letters = "".join(c for c in body if c.isalpha())
-    if len(set(letters)) < 2 or re.search(r"(.{1,20})\1{3,}", letters):
+    if not letters or (len(letters) > 1 and len(set(letters)) == 1) or re.search(r"(.{1,20})\1{3,}", letters):
         return False
-    points = min(10, (len(letters) + 9) // 10)
+    points = min(10, 5 + len(letters) // 4)
     digest = hashlib.sha256(letters.encode()).hexdigest()[:24]
     with d:
         d.execute("BEGIN IMMEDIATE")
@@ -104,7 +104,7 @@ def xp_status(b, channel, user):
     wait = row[0] + 60 - v.now() if row else 0
     if wait > 0:
         return f"Next award available in {wait}s across all rooms."
-    return "Ready here. Send fresh text with at least two distinct letters. Commands, repeats, links and attachments earn no XP."
+    return "Ready here. Send fresh text with at least one letter. Commands, repeats, links and attachments earn no XP."
 
 
 def profile(d, user):
@@ -123,7 +123,7 @@ def profile(d, user):
         if d.execute("SELECT 1 FROM xp WHERE uid=? AND source LIKE ?", (user, key + ":%")).fetchone()
     ]
     return (
-        f"Activity only • 1–10 XP once per minute • 1 XP per 10 letters, rounded up. Badges grant no XP.\n<@{user}> • **{v.LEVELS[step]}**\nLevel {level} · {total} XP\n"
+        f"Activity only • 5–10 XP once per minute • 5 XP for one letter, +1 per four letters up to 20. Badges grant no XP.\n<@{user}> • **{v.LEVELS[step]}**\nLevel {level} · {total} XP\n"
         + ("Maximum level" if level == 100 else f"{100-total%100} XP to next level")
         + "\n\n"
         + (" · ".join(medals) or "Earn badges with accepted ideas, playtests and events.")
