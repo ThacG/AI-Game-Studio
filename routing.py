@@ -13,8 +13,8 @@ class Choice(NamedTuple):
 
 
 def choose(db, role, prompt, style="auto"):
-    if style == "journal":
-        return Choice(LUNA, "low", "Sage journal")
+    if style in ("journal", "meeting"):
+        return Choice(LUNA, "low", "Sage journal" if style == "journal" else "Studio meeting")
     pin = db.execute("SELECT model FROM ai_models WHERE role=?", (role,)).fetchone()
     if style == "quick" or role == "yuki":
         choice = Choice(LUNA, "low", "short answer")

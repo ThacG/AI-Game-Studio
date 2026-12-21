@@ -1,10 +1,45 @@
-# AI Studio V5.5 • You Asked For This!
+# AI Studio V6 • You Asked For This!
 
-[Game source and Studio playtest](https://github.com/ThacG/You-Asked-For-This) · [API budget setup](#activate-from-discord-on-your-phone)
+[Game source and Studio playtest](https://github.com/ThacG/You-Asked-For-This) · [API budget setup](#activate-from-discord-on-your-phone) · [Server permissions](#server-setup-on-your-phone)
+
+## Upgrade an existing six-bot server
+
+1. In the [Discord Developer Portal](https://discord.com/developers/applications), open **Bot** for each application. Enable **Message Content Intent** for all six if you want text commands. Enable **Server Members Intent** on Yuki for arrivals and departures. Save before enabling the corresponding Railway flags. Leave Presence off.
+2. Back up the Railway volume. Deploy main with the same service, start command `python launch.py`, single always-on replica, persistent /data mount, DB_PATH, IDs and six separate tokens. Keep your existing budget settings. Add `STUDIO_CHAT=1`, `YUKI_WELCOME=1` and start with `YUKI_PUBLIC_AI=0`. The first two features are opt-in. Set either flag to 0 and redeploy if the respective intent is unavailable. Check the Yuki 6.0 line and five other workers.
+3. In Discord as the server owner matching OWNER_ID, run `/setup_server` and tap **Create missing items** after reviewing permissions. The new layout includes **roles**, six private department channels, **studio-hq**, **studio-discussion** and **session-logs**. Existing rooms and voice permissions are preserved. Review any skipped names yourself.
+4. Run `/onboard` and tap **Post or refresh panels**. Yuki updates tracked guide messages and introduces all six bots. The alert buttons move to **roles**. Only after that panel succeeds will Yuki retire her own tracked old “Clock in” card in **welcome**. Other messages stay. Keep the original database for the saved channel, role and message IDs. Yuki sends a GIF on human joins and leaves, with a text card if the file upload fails. Preview both privately with `/greeting_preview event:welcome` and `/greeting_preview event:farewell`.
+5. Run `/connect_studio`, check the six bot IDs, then repeat with `confirm:True`. This grants each bot access to its department and the two shared rooms. Yuki maintains the private boards. The command skips rooms with unrecognised visibility grants. Server administrators can always read private rooms. To publish progress counts and a short roadmap, explicitly include `public_boards:True`. Reconnecting without this option stops future public updates and leaves existing cards visible.
+6. Verify `/status`, `!studio` in **studio-hq**, and `!meeting How can solo players catch a chicken?` in **studio-discussion**. Try both alert buttons twice on a regular member account. Use a consenting test account to check live arrival and departure. If Discord also sends its own welcome text, check the server's system message settings.
+
+## Which replies stay in chat?
+
+| Where | What you can do | Visibility |
+| --- | --- | --- |
+| general, game-discussion, talk-to-yuki | `!yuki help`, `!y help`, @Yuki or reply to Yuki | Player help stays in chat. AI answers here require YUKI_PUBLIC_AI=1 and a provider. |
+| Linked studio-hq and studio-discussion | `!studio`, `!tasks`, `!approvals`, `!memory`, `!budget`, `!nova status`, `!atlas ticket 7` | Only OWNER_ID can trigger these. Answers remain visible to people with room access. |
+| Linked departments | Type a question directly in the relevant bot's room, mention it or reply. Each bot accepts its name or first initial after ! | Room replies persist. Reply context is limited to two recent exchanges per user, bot and channel for ten minutes in process memory. |
+| Slash commands | Reviews, account history, changes, budget approvals and downloads | Private by default. Use `share:True` on specialist ask commands to post the answer in a linked restricted room. Publishing commands have their own controls. |
+
+Prefix commands cover conversation and common lookups. Use slash commands for approvals and changes. Errors and short hints may disappear after 18 seconds. Avoid sensitive data in any chat. `YUKI_LISTEN` independently controls automatic submission capture and optional ordinary messages in talk-to-yuki. Yuki's /ask history is separate. Only post non-sensitive work in department rooms because plain questions there can trigger provider calls.
+
+Yuki refreshes changed board messages in place, normally every 35 seconds. Run /connect_studio again to recreate a deleted card. The private boards cover worker heartbeats, approvals, the queue, estimated expenses and the latest closed session. Public cards omit raw reports, IDs and private decisions.
+
+**Meetings** run in studio-discussion. Atlas chooses two specialists by topic, then concludes. Each gets one short turn, using the lightweight route under the existing budget or a labelled offline checklist. `ATLAS_MEETING_CENTS` sets an estimated reservation limit from 1 to 99 cents, default 10. Set 0 to disable meetings. One meeting runs at a time with a ten-minute timeout. Sage records the topic and short turn excerpts. These can reach the session summary provider. Use /sage_note for the final decision.
+
+## Optional reviewed game changes
+
+Continue to use `/game_pr` for a draft brief only. To request a focused code edit, configure the OpenAI project and budget below, plus `ATLAS_GAME_PAT` scoped to **ThacG/You-Asked-For-This** with Contents and Pull requests read/write and Actions read. The rest of V6 works without a GitHub token.
+
+1. Accept a ticket and assign it with /proposal. Preview `/develop` with the ticket, a short instruction, a nearby line and a part. Choose **round** for Contract.lua, **server** for Shift.server.lua or **hud** for Hud.client.lua. Confirm to fetch the current file. SQLite stores the snapshot and proposed revision. Nova receives an excerpt and Echo reviews the diff through the budgeted OpenAI route. The bot never executes this code. Patch responses bypass local fallback and the advice journal.
+2. Inspect `/patch number:1` using the actual number. A paused request may require /budget_approve. Retry explicitly with `action:retry confirm:True` up to twice. Start a fresh patch for a blocked or stale edit. Cancel before opening with `action:cancel confirm:True`.
+3. Review the diff before `action:open confirm:True`. This writes one file to a new branch, opens a PR and can trigger GitHub Actions. Use `action:checks` to check the push workflow. If an operation is interrupted, inspect the branch and PR on GitHub before continuing.
+4. Test that exact commit in a private Roblox Studio project. Enter the full head SHA as the /nova_build label, record real /echo_check results, complete required art records and clear /proposal. Only `action:merge confirm:True` asks GitHub to squash the reviewed PR after checks. This does not publish to Roblox. Keep repository protections enabled and review the final diff yourself.
+
+The GIFs are bundled with the Docker image. To regenerate them locally from the original vector animation, install Node and FFmpeg with SVG support and run `sh art/render.sh` from the repo root.
 
 ## First run with no credits
 
-Deploy main to the same Railway service with `python launch.py`, one replica and the existing persistent /data volume. Keep the six bot tokens, OWNER_ID, GUILD_ID and DB_PATH. No new secrets are required for the local tools. Check for Yuki 5.5 and five other workers. No setup rerun or extra invites needed.
+Deploy main to the same Railway service with `python launch.py`, one replica and the existing persistent /data volume. Keep the six bot tokens, OWNER_ID, GUILD_ID and DB_PATH. No new secrets are required for the local tools. Check for Yuki 6.0 and five other workers. Follow the upgrade steps above for the new rooms.
 
 1. In Discord as OWNER_ID, open Atlas's `/studio`. Use `/simulate scenario:new_enemy`. Approve, test, request a fix, retest and clear the rehearsal. Use the practice number with `/simulate resume` after a timeout. This is a scripted exercise with separate state, mock costs and no GitHub, API, live QA or publishing actions.
 2. Try `/route bot:nova task:fix a minor typo` and `/route bot:nova task:diagnose a replication race condition`. These previews are free.
@@ -38,12 +73,12 @@ Recorded events include ticket numbers and decisions, art status, builds, tests,
 
 Only Atlas needs `ATLAS_GAME_PAT`. Use a fine-grained token scoped to ThacG/You-Asked-For-This with repository contents and pull requests read/write. Store it only in Railway. Leave unset until needed.
 
-For an approved proposal, preview `/game_pr` with your own non-sensitive brief. Confirm with confirm=True to create studio/ticket-N, add docs/tasks/N.md and open a draft PR against main. This sends only your brief and a fixed checklist. Existing PR links are returned on repeat runs. Inspect partial results on GitHub before retrying. No automatic merge or production write. The owner must implement and review the code separately.
+For an approved proposal, preview `/game_pr` with your own non-sensitive brief. Confirm with confirm=True to create studio/ticket-N, add docs/tasks/N.md and open a draft PR against main. This sends only your brief and a fixed checklist. Existing PR links are returned on repeat runs. Inspect partial results on GitHub before retrying. No automatic merge or production write. For a code change, use the separate /develop workflow above.
 
 
 ## Activate from Discord on your phone
 
-1. Deploy main to the existing Railway service. Keep one replica, the same /data volume, database path, Discord variables and Dockerfile command `python launch.py`. Back up the volume before changing production. Check for Yuki 5.5 in logs. No new bot invitation, privileged intents or server setup required.
+1. Deploy main to the existing Railway service. Keep one replica, the same /data volume, database path, Discord variables and Dockerfile command `python launch.py`. Back up the volume before changing production. Check for Yuki 6.0 in logs. The API budget itself requires no extra intents.
 2. As OWNER_ID, run Yuki’s private `/budget`. Inspect the six allocations for free. Until activated, tickets, votes, exports, task tracking, design templates and QA records still work.
 3. After claiming the [API credit benefit](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions), check the **remaining USD grant and expiry** in [API Billing](https://platform.openai.com/settings/organization/billing/overview). For grant-only use, avoid paid balances, auto-recharge and paid invoicing. Use a dedicated project in the linked organisation. Other projects may spend the same grant.
 4. Create a [project API key](https://platform.openai.com/api-keys) with Responses access. Enter it **only** in Railway as `STUDIO_OPENAI_KEY` and apply the deployment. The launcher shares this one secret with the six trusted workers. Each Discord token stays separate. No new AI URL or model variables needed.
@@ -65,7 +100,7 @@ For an approved proposal, preview `/game_pr` with your own non-sensitive brief. 
 - The ledger keeps 5% unallocated. It reserves against both limits in one SQLite transaction, then estimates cost from usage including reasoning tokens. It prices every input token conservatively at up to twice standard input cost, ignores cache discounts and rounds up to microdollars. Check [Luna](https://developers.openai.com/api/docs/models/gpt-6-luna), [Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) and [Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) before changing rates in ai_hub.py. This is a local guard, not a billing guarantee. No provider balance sync or automatic purchases. A database reset or restoring an older backup can lose spend records. Pause and reconcile before reactivating.
 - Maximum 1,600 output tokens, task-dependent reasoning effort, standard tier, text only. Input reservation uses UTF-8 size plus overhead. Timeouts, crashes and missing usage keep a hold through expiry. Credit exhaustion and unexpectedly large actual estimates pause the period. Known rejected requests still count toward daily limits. See Railway logs for the HTTP status. For 401 check the key, for 403/404 check project/model access, for 429 check limits and credits.
 - Calls reserving over $0.10 need `/budget_approve` for the matching owner-only role. Check `/budget`, approve and repeat the identical prompt within five minutes of submission. No automatic retry. A digest ties approval to that model and prompt. Yuki is capped at $0.10, others at $0.20. Shorten the prompt if blocked. Owner DM alerts at 50%, 75% and 90% are checked every 15 minutes and grouped by role and studio. Allow DMs or check the dashboard. The ledger stores usage metadata and approval digests, separate from existing saved chat and advice.
-- AI chat defaults to owner-only. After reviewing privacy notices, set `YUKI_PUBLIC_AI=1` for community /ask. Public channel replies also require YUKI_LISTEN and onboarded channels. OpenAI requests set store=false. Keep personal data and secrets out of all questions.
+- AI chat defaults to owner-only. After reviewing privacy notices, set `YUKI_PUBLIC_AI=1` for community /ask. Public replies require STUDIO_CHAT or the optional YUKI_LISTEN setting in onboarded talk-to-yuki. OpenAI requests set store=false. Keep personal data and secrets out of all questions.
 - Optional local fallback is off. Only when a role share is too small for its next request, an owner-only bot can use your own trusted HTTPS Chat Completions endpoint. For Nova set `NOVA_LOCAL_FALLBACK=1`, `NOVA_LOCAL_URL` (full route), `NOVA_LOCAL_KEY` (separate secret) and `NOVA_LOCAL_MODEL`. Substitute the other owner-only prefixes as needed. Up to 10 fallback attempts per role per UTC day. No Yuki forwarding. Only use a server you control with no paid upstream. Its costs are outside this ledger.
 - `STUDIO_AI_MODE` defaults to `openai`. Set `off` to disable all model requests. Only explicitly selecting `legacy` enables old AI_URL/AI_KEY/AI_MODEL settings below, bypassing V4 dollar controls. Never select legacy for grant-only use. Existing per-bot AI_DAILY_LIMIT settings still apply to OpenAI requests, default 50 each per UTC day.
 
@@ -79,7 +114,7 @@ Set `YUKI_TOKEN` for Yuki on the existing service before deploying this version.
 
 **Already running Yuki and Atlas?** Keep both tokens and the existing database. Merge this update and use the current Railway service. No second volume, custom domain or new repository is needed. Check that a custom start command, if set, runs `python launch.py`.
 
-1. In the [Discord Developer Portal](https://discord.com/developers/applications) create one new application per row below. On **Bot** give each one its name and icon. Turn off Requires OAuth2 Code Grant and leave all three privileged intents off. Each uses slash commands only.
+1. In the [Discord Developer Portal](https://discord.com/developers/applications) create one new application per row below. On **Bot** give each one its name and icon. Turn off Requires OAuth2 Code Grant and enable Message Content Intent if using STUDIO_CHAT.
 2. Generate each bot token under **Bot**. Store it securely. Never put tokens in chat, commits, issues, screenshots or support requests. Rotate a token if exposed.
 3. On **Installation** select Guild Install and Discord Provided Link. For Guild Install use `bot` and `applications.commands`. Grant View Channels, Send Messages, Embed Links and Attach Files. No Administrator, role management, server management or voice access is needed. Save, open each install link and add each bot to the same server as Yuki.
 4. Use any channel shared with that bot. For a private workspace, grant only the individual bot access to the appropriate text channel under Management. Keep @everyone denied. Avoid granting the whole AI Developer role or syncing the category just for a single bot. Yuki’s setup preview may flag those customised rooms for manual review.
@@ -88,10 +123,10 @@ Set `YUKI_TOKEN` for Yuki on the existing service before deploying this version.
 
 | Discord name | Railway token | Suggested room | Home command |
 | --- | --- | --- | --- |
-| Nova | NOVA_TOKEN | development-queue | /nova |
-| Mira | MIRA_TOKEN | bot-controls | /mira |
-| Echo | ECHO_TOKEN | critical-bugs | /echo |
-| Sage | SAGE_TOKEN | daily-reports | /sage |
+| Nova | NOVA_TOKEN | programming | /nova |
+| Mira | MIRA_TOKEN | art-and-design | /mira |
+| Echo | ECHO_TOKEN | quality-assurance | /echo |
+| Sage | SAGE_TOKEN | analytics | /sage |
 
 ## First handoff
 
@@ -129,11 +164,11 @@ Use a trusted provider supporting Bearer auth, messages, max_tokens and choices[
 
 ## Update Yuki alone
 
-Merge this release, keeping the current Railway service and settings. No new variables needed. Look for **StudioRelay online • Yuki 5.5** and run /yuki. After a successful guild command sync the four planning commands are removed from Yuki. Run /onboard again if old panels still describe Atlas as part of Yuki. Existing tickets, roles, rooms and task drafts remain intact.
+Merge this release, keeping the current Railway service and settings. No new variables needed. Look for **StudioRelay online • Yuki 6.0** and run /yuki. After a successful guild command sync the four planning commands are removed from Yuki. Run /onboard again if old panels still describe Atlas as part of Yuki. Existing tickets, roles, rooms and task drafts remain intact.
 
 ## Add Atlas later from a phone
 
-1. Visit https://discord.com/developers/applications and create a new application called Atlas. On Bot set his name and avatar, leave all privileged intents and Requires OAuth2 Code Grant off. Reset and copy only his token into your password manager.
+1. Visit https://discord.com/developers/applications and create a new application called Atlas. On Bot set his name and avatar, disable Requires OAuth2 Code Grant and enable Message Content Intent if using STUDIO_CHAT. Reset and copy only his token into your password manager.
 2. In Installation select Guild Install and Discord Provided Link. Set bot and applications.commands scopes. Give Atlas View Channels, Send Messages, Embed Links and Attach Files. No Administrator, Manage Roles or Manage Channels. Install him into the same server.
 3. Use any channel both you and Atlas can access. To use a private management room, grant only Atlas those four permissions on the specific channel such as bot-controls. No need to grant management voice access. If you customise a management channel, Yuki may flag the existing channel for review on the next setup preview.
 4. In the existing Railway service add ATLAS_TOKEN, leaving YUKI_TOKEN untouched. Apply and deploy. Use the Dockerfile command or python launch.py if a custom start command overrides it. No extra volume or second Railway service. Look for both bot startup lines, including **Atlas online • Project manager**.
@@ -146,11 +181,11 @@ No paid AI is required for ranking, status edits or basic task exports. Only in 
 ## Server setup on your phone
 
 1. Keep the service, Discord application and SQLite volume. Back up /data first. Keep YUKI_TOKEN, GUILD_ID, OWNER_ID and DB_PATH=/data/relay.db. OWNER_ID must be the actual Discord server owner's user ID for provisioning. Never paste credentials into Discord or GitHub.
-2. Merge this release and check Railway's active deployment for **StudioRelay online • Yuki 5.5**. If auto-deploy is disabled, deploy the latest main commit. No new variables are required for server setup. The migration adds SQLite tables and an index. Old tickets and votes stay in place.
+2. Merge this release and check Railway's active deployment for **StudioRelay online • Yuki 6.0**. If auto-deploy is disabled, deploy the latest main commit. No new variables are required for server setup. The migration adds SQLite tables and an index. Old tickets and votes stay in place.
 3. In Discord server settings give Yuki Manage Channels, Manage Roles, View Channels, Send Messages, Embed Links, Read Message History, Attach Files, Connect and Speak. For fresh read-only sections also allow Create Public Threads, Create Private Threads and Send Messages in Threads during setup. No Administrator. Position Yuki above the two alert roles and below privileged staff roles where possible.
 4. Run /setup_server. Check the preview and the members of Founder, Moderator and Alpha Tester before confirming. The two new alert roles should be created by Yuki. Existing alert roles are never adopted by name. Rename a conflicting manual role if needed. Rerun after a partial failure. Review skipped names manually. Existing channels, including insecure ones, are never automatically repaired or moved.
 5. Use Discord’s role preview or a normal test account to check the voice matrix below. Do not sync restricted rooms with their parent category. Assign staff and tester roles manually. Remove Manage Channels after setup. Keep Manage Roles for alert buttons.
-6. Run /onboard to publish or refresh the welcome and guidance panels. This posts publicly on confirmation. It edits only tracked panel IDs on repeat runs. Check /status and /yuki. Test /submit_ticket twice, support it from a second account via /poll, accept it in /queue and check /my_tickets. Verify a redeploy retains the same ticket.
+6. Run /onboard to publish or refresh the alert and guidance panels and link welcome. This posts publicly on confirmation. It edits only tracked panel IDs on repeat runs. Check /status and /yuki. Test /submit_ticket twice, support it from a second account via /poll, accept it in /queue and check /my_tickets. Verify a redeploy retains the same ticket.
 
 ## Voice access
 
@@ -161,7 +196,7 @@ No paid AI is required for ranking, status edits or basic task exports. Only in 
 | Live Development | Alpha Playtest | Alpha Tester, Founder, Moderator, up to six |
 | Management | Management Meeting, Contract Review | Founder and Moderator |
 
-Discord owners and administrators bypass channel restrictions. Management text stays owner, administrators and Yuki only. Nobody can self-assign staff or tester roles through Yuki. Voice setup never joins, listens to or records calls.
+Discord owners and administrators bypass channel restrictions. Management text starts restricted to owner, administrators and Yuki. Linking grants the five other bots access to HQ and discussion. Nobody can self-assign staff or tester roles through Yuki. Voice setup never joins, listens to or records calls.
 
 ## Optional Railway settings
 
@@ -169,7 +204,8 @@ Enable corresponding privileged intents under Discord Developer Portal → Bot b
 
 | Variable | Effect |
 | --- | --- |
-| YUKI_WELCOME=1 | Needs Server Members Intent. Greets humans joining after the welcome panel is registered. |
+| STUDIO_CHAT=1 | Enables text commands. Needs Message Content Intent for each running bot. |
+| YUKI_WELCOME=1 | Needs Server Members Intent. Welcomes humans and bids them farewell after /onboard. |
 | YUKI_LISTEN=1 | Needs Message Content Intent. After /onboard, six submission rooms use local text rules and talk-to-yuki requires YUKI_PUBLIC_AI=1 for public AI replies. |
 | ATLAS_DAILY=1 | Once per UTC date send the owner a private priority report. First attempt on startup, then check every 15 minutes. Allow DMs. |
 | AI_URL (legacy only) | Trusted HTTPS endpoint including the full chat completions route |

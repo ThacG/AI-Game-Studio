@@ -85,8 +85,8 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         await b.create_missing(s, items)
         self.assertEqual(len(s.roles), 10)
         self.assertTrue(all(r.permissions.value == 0 for r in s.roles))
-        self.assertEqual(len(s.channels), 46)
-        self.assertEqual(len({b.key(c.name) for c in s.channels}), 46)
+        self.assertEqual(len(s.channels), 57)
+        self.assertEqual(len({b.key(c.name) for c in s.channels}), 57)
         for ch in s.channels:
             cat = getattr(ch, "category", ch)
             ow = ch.overwrites[s.default_role]
@@ -105,7 +105,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                     )
                     self.assertFalse(ow.speak)
                 continue
-            self.assertEqual(ow.view_channel, cat.name != b.PRIVATE)
+            self.assertEqual(ow.view_channel, cat.name not in (b.PRIVATE,b.social.DEPT))
             if cat.name in (b.INFO, b.LIVE):
                 self.assertFalse(ow.send_messages)
         self.assertEqual((await b.inventory(s))[:3], ([], [], []))
@@ -134,7 +134,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         await v.change(interaction, state="accepted")
         self.assertEqual(interaction.response.edit_message.await_args.kwargs["embed"].description, "A")
         self.assertEqual(b.QueueView("accepted").render()[0].description, "B")
-        self.assertEqual(len([cmd.to_dict(b.tree) for cmd in b.tree.get_commands(guild=b.guild)]), 16)
+        self.assertEqual(len([cmd.to_dict(b.tree) for cmd in b.tree.get_commands(guild=b.guild)]), 18)
 
     async def test_existing_v2(self):
         s = Server()
@@ -214,6 +214,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                 "forget_rule",
                 "route",
                 "game_pr",
+                "develop","patch",
                 "handoff",
             },
         )

@@ -33,7 +33,7 @@ def dashboard(b):
     period = hub.current(db)
     if hub.mode() != "openai":
         return b.card(
-            "Studio V5.5 • OpenAI inactive",
+            "Studio V6 • OpenAI inactive",
             "Legacy calls are outside this ledger. Use STUDIO_AI_MODE=openai to enable the budget controls.",
             b.GOLD,
         )
@@ -61,7 +61,7 @@ def dashboard(b):
         status += (
             "\n**Paid calls locked** · Use `/budget_start` only after verifying your available credits."
         )
-    card = b.card("💳 Studio V5.5 • AI budget", status)
+    card = b.card("💳 Studio V6 • AI budget", status)
     for role, (_, weight) in hub.TEAM.items():
         total, n, held = totals.get(role, (0, 0, 0))
         limit = hub.cap(credit, role)
@@ -214,7 +214,7 @@ async def notify(b):
         owner = b.client.get_user(b.owner) or await b.client.fetch_user(b.owner)
         await owner.send(
             embed=b.card(
-                "🟠 Studio V5.5 • Budget alert",
+                "🟠 Studio V6 • Budget alert",
                 "\n".join(
                     f"**{scope.title()}** reached {level}% of its estimated limit."
                     for scope, level in rows

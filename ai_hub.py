@@ -1,4 +1,4 @@
-"""Studio V5.5. Ledger amounts are integer micro-USD. No plaintext prompt or credential logging."""
+"""Studio V6. Ledger amounts are integer micro-USD. No plaintext prompt or credential logging."""
 
 import asyncio
 import hashlib
@@ -267,13 +267,13 @@ async def local_fallback(db, prefix, messages):
         return
 
 
-async def respond(db, prefix, messages, style="auto"):
+async def respond(db, prefix, messages, style="auto", *, patch=False):
     role = prefix.rstrip("_").lower() or "yuki"
     if role not in TEAM or not configured(prefix) or mode() != "openai":
         return
     async with LOCK:
         route = routing.choose(db, role, messages[-1]["content"], style)
-        if role != "yuki" and style != "journal":
+        if role != "yuki" and style not in ("journal", "meeting"):
             rules = db.execute(
                 "SELECT body FROM studio_rules WHERE scope IN ('all',?) ORDER BY id DESC LIMIT 6",
                 (role,),
@@ -290,7 +290,7 @@ async def respond(db, prefix, messages, style="auto"):
                 ]
         reservation = reserve(db, role, prefix, messages, route)
         if reservation is FALLBACK:
-            if style == "journal":
+            if patch or style in ("journal", "meeting"):
                 return None
             return await local_fallback(db, prefix, messages)
         if not reservation:
@@ -319,7 +319,7 @@ async def respond(db, prefix, messages, style="auto"):
                         "insufficient_quota",
                     ):
                         state = "credits exhausted"
-                    print(f"Studio V5.5 • {role} • API HTTP {status} • {state}", flush=True)
+                    print(f"Studio V6 • {role} • API HTTP {status} • {state}", flush=True)
                 return
             if data.get("status") != "completed":
                 state = "incomplete"
@@ -333,7 +333,7 @@ async def respond(db, prefix, messages, style="auto"):
             ).strip()
             if text:
                 state = "ok"
-                if style != "journal" and role != "yuki":
+                if not patch and style not in ("journal", "meeting") and role != "yuki":
                     with db:
                         db.execute(
                             "INSERT INTO activity(at,detail) VALUES(unixepoch(),?)",

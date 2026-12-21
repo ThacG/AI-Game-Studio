@@ -3,6 +3,7 @@
 import asyncio
 import sys
 import studio
+import social
 import os
 import unicodedata
 from typing import Literal
@@ -38,14 +39,15 @@ INFO, COMMUNITY, IDEAS, LIVE, PRIVATE = (
     "🔒 MANAGEMENT",
 )
 LAYOUT = {
-    INFO: "👋・welcome 📜・rules 📢・announcements 📰・patch-notes ❓・faq 🤖・meet-the-developers",
+    social.DEPT: "❄️・community-management 🧭・project-management 🛠・programming 🎨・art-and-design 🧪・quality-assurance 📈・analytics",
+    INFO: "👋・welcome 🎭・roles 📜・rules 📢・announcements 📰・patch-notes ❓・faq 🤖・meet-the-developers",
     COMMUNITY: "💬・general 🎮・game-discussion 📸・media 😂・memes 🤝・looking-for-group 🤖・talk-to-yuki",
     IDEAS: "💡・suggestions 👹・enemy-ideas 🌍・location-ideas 📋・contract-ideas 🌪️・modifier-ideas 🗳️・community-voting 🐛・bug-reports",
     LIVE: "🔨・currently-building 🎨・concept-art 📊・development-progress 🧪・testing-previews 🗺️・roadmap ✅・implemented-ideas",
-    PRIVATE: "📥・approval-requests 📋・development-queue 🚨・critical-bugs 💰・ai-expenses 📊・daily-reports 📦・deployment-history ⚙️・bot-controls 📝・system-logs",
+    PRIVATE: "🏢・studio-hq 💬・studio-discussion 📚・session-logs 📥・approval-requests 📋・development-queue 🚨・critical-bugs 💰・ai-expenses 📊・daily-reports 📦・deployment-history ⚙️・bot-controls 📝・system-logs",
 }
 HINTS = {
-    "welcome": "Welcome aboard! Start with the rules, then introduce yourself in general.",
+    "welcome": "Shift arrivals and departures • Choose your alerts in roles.",
     "talk-to-yuki": "Use /yuki to see available commands. Please leave out personal information.",
     "bug-reports": "Use /submit_ticket with bug. Include what happened and what you expected.",
     "development-queue": "Use /queue for private ticket reviews.",
@@ -59,13 +61,14 @@ class Client(discord.Client):
         await tree.sync(guild=guild)
 
     async def on_ready(self):
-        print("StudioRelay online • Yuki 5.5", flush=True)
+        social.ready(self, "yuki", db, guild.id, owner)
+        print("StudioRelay online • Yuki 6.0", flush=True)
 
 
 intents = discord.Intents.none()
 intents.guilds = True
 intents.guild_messages = True
-intents.message_content = os.getenv("YUKI_LISTEN") == "1"
+intents.message_content = os.getenv("YUKI_LISTEN") == "1" or social.enabled()
 intents.members = os.getenv("YUKI_WELCOME") == "1"
 client = Client(intents=intents, allowed_mentions=discord.AllowedMentions.none())
 tree = app_commands.CommandTree(client)
@@ -114,14 +117,14 @@ async def yuki(i: discord.Interaction):
         inline=False,
     )
     e.add_field(
-        name="❄️ Yuki 5.5",
-        value="`/ask` Private AI chat · `/forget` Clear memory\n`/my_tickets` Your votes and requests · `/alerts` Notification roles",
+        name="❄️ Yuki 6.0",
+        value="`/ask` Private AI chat · `/forget` Clear memory\n`/my_tickets` Your votes and requests · `/alerts` Notification roles\n`!yuki help` Public tips · **roles** Alert buttons",
         inline=False,
     )
     if authorised(i):
         e.add_field(
             name="📌 Studio",
-            value="`/onboard` Publish panels · `/status` Settings · `/budget` AI costs\n`/poll` Publish a vote",
+            value="`/onboard` Publish panels · `/status` Settings · `/budget` AI costs\n`/poll` Publish a vote · `/studio` Live assignments\n`/connect_studio` Link departments · `/greeting_preview` Test animations",
             inline=False,
         )
         e.add_field(
@@ -271,7 +274,7 @@ voice_names = {n: limit for group in VOICE.values() for n, limit in group.items(
 
 
 def audience(title):
-    return STAFF if title == PRIVATE else TESTERS if title == LIVE else ()
+    return STAFF if title in (PRIVATE, social.DEPT) else TESTERS if title == LIVE else ()
 
 
 def match(roles, name):
@@ -304,13 +307,13 @@ async def inventory(g):
                 not cat
                 or existing.category_id != cat.id
                 or existing.type != discord.ChannelType.text
-                or title == PRIVATE
+                or title in (PRIVATE, social.DEPT)
                 and (
                     existing.overwrites_for(g.default_role).view_channel is not False
                     or any(
                         perm.view_channel
                         for target, perm in existing.overwrites.items()
-                        if target.id not in (g.me.id, g.owner_id)
+                        if target.id not in (g.me.id, g.owner_id) and not social.known(db, target.id)
                     )
                 )
             ):
@@ -351,7 +354,7 @@ def voice_rules(g, title, roles):
 def rules(g, title):
     # Supply explicit permissions at creation, even for existing categories.
     everyone = discord.PermissionOverwrite()
-    if title == PRIVATE:
+    if title in (PRIVATE, social.DEPT):
         everyone.view_channel = False
     else:
         everyone.view_channel = True
@@ -383,7 +386,7 @@ def preview(g, items):
     e = card(
         "🛗 Server setup  ·  Preview",
         f"**{len(roles)} roles  ·  {sum(c is None for _,c,_ in jobs)} categories  ·  {count} channels** to create\n"
-        "New public channels are visible to everyone. Information and Live Development are read-only for members. Management is for the server owner, admins and Yuki.",
+        "New public channels are visible to everyone. Information and Live Development are read-only for members. Management and Departments start owner/admin + Yuki only. Run /connect_studio to link the other bots.",
     )
     for title, _, names in jobs:
         e.add_field(name=title, value="  ·  ".join(n.split("・")[-1] for n in names), inline=False)
@@ -460,9 +463,7 @@ async def create_missing(g, items):
             topic = HINTS.get(slug)
             if not topic and title == IDEAS:
                 topic = "Discuss ideas here. Use /submit_ticket to put one in Yuki’s review queue."
-            await g.create_text_channel(
-                name, category=cat, overwrites=perms, topic=topic, reason=reason
-            )
+            await g.create_text_channel(name, category=cat, overwrites=perms, topic=topic, reason=reason)
 
 
 def is_founder(i):
@@ -504,7 +505,7 @@ class Setup(discord.ui.View):
                     e = card(
                         "✅ Server setup complete",
                         f"Created **{len(roles)} roles** and **{sum(len(names) for _,_,names in jobs)} channels**.\n"
-                        "Review private rooms. Run `/onboard` next. Keep Manage Roles for alert buttons.",
+                        "Review private rooms. Run `/onboard` then `/connect_studio`. Keep Manage Roles for alert buttons.",
                         GREEN,
                     )
                     if skipped:
@@ -556,6 +557,7 @@ async def error(i, exc):
 
 
 studio.register(sys.modules[__name__])
+social.register(sys.modules[__name__])
 
 if __name__ == "__main__":
     client.run(os.environ["YUKI_TOKEN"])

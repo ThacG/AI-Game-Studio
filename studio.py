@@ -1,6 +1,8 @@
 """Discord features for a single studio. No credentials for Roblox or GitHub are needed."""
 
+from contextlib import closing
 import asyncio
+import social
 import os
 import re
 import time
@@ -16,9 +18,9 @@ from discord.ext import tasks
 from logic import submit
 
 PANELS = {
-    "welcome": (
-        "🛗 Clock in at You Asked For This!",
-        "You and up to five friends fill in a contract. Then the elevator opens and you have to survive your own choices.\n\nRead **rules**, find a crew in **looking-for-group**, or try `/yuki`. Choose optional alerts below. Tap again to leave.",
+    "roles": (
+        "🎭 Pick your notifications",
+        "**Game Updates** • New contracts, floors and release notes.\n**Playtest Alerts** • Get notified when we need testers.\n\nTap a button to join, then tap again to leave. Neither role grants staff or private test access.",
     ),
     "rules": (
         "📜 Employee handbook",
@@ -30,11 +32,11 @@ PANELS = {
     ),
     "meet-the-developers": (
         "🧊 Meet the studio",
-        "**Yuki** · Community assistant. I organise feedback and try to keep the chickens in the elevator.\n\n**The founder** · Decides what gets built and released.",
+        "Six bot teammates and one human founder run **You Asked For This!**\n\n❄️ **Yuki** • Community, feedback and votes.\n🧭 **Atlas** • Plans work and coordinates reviews.\n🛠️ **Nova** • Luau and game systems.\n🎨 **Mira** • Art direction, props and animation.\n🧪 **Echo** • Testing and bug reports.\n🌿 **Sage** • Playtest data and the studio journal.\n\n**Thac** • Founder and final release decisions.\n\nUse `/submit_ticket` to pitch your next disaster.",
     ),
     "talk-to-yuki": (
         "❄️ Talk to Yuki",
-        "Use `/ask` for a private reply. When chat is enabled, messages here can go to an external AI provider and replies here are public. Keep secrets out. Only private /ask has memory, up to three exchanges for 24 hours. Use `/forget` to clear it.",
+        "Use `/ask` for a private reply. When chat is enabled, messages here can go to an external AI provider and replies here are public. Keep secrets out. Try `!yuki help` when chat is enabled. Replies can use recent public context for ten minutes. Private /ask keeps three exchanges for 24 hours. Use `/forget` to clear it.",
     ),
     "community-voting": (
         "🗳️ Community votes",
@@ -239,7 +241,7 @@ async def publish_panels(g):
             failed.append(slug)
             continue
         msgid = read(b.db, "panel:" + str(c.id))
-        kw = {"embed": public(title, body), "view": Alerts() if slug == "welcome" else None}
+        kw = {"embed": public(title, body), "view": Alerts() if slug == "roles" else None}
         try:
             if msgid:
                 try:
@@ -252,6 +254,31 @@ async def publish_panels(g):
             save(b.db, "feed:" + slug, c.id)
         except discord.HTTPException:
             failed.append(slug)
+    welcome = room(g, "welcome")
+    if welcome:
+        save(b.db, "feed:welcome", welcome.id)
+        key = "panel:" + str(welcome.id)
+        old = read(b.db, key)
+        if old and "roles" not in failed:
+            try:
+                # Only the former alert panel tracked by this deployment may be retired.
+                msg = await welcome.fetch_message(int(old))
+                if (
+                    msg.author.id == b.client.user.id
+                    and msg.embeds
+                    and "Clock in" in (msg.embeds[0].title or "")
+                ):
+                    await msg.delete()
+                else:
+                    failed.append("review old welcome panel")
+            except discord.NotFound:
+                pass
+            except discord.HTTPException:
+                failed.append("old welcome panel")
+            if not any("old welcome" in x for x in failed):
+                save(b.db, key, "")
+    else:
+        failed.append("welcome")
     return failed
 
 
@@ -272,7 +299,7 @@ class Onboard(discord.ui.View):
                 (
                     "Check these channels and retry • " + ", ".join(failed)
                     if failed
-                    else "Welcome, rules, FAQ, team, voting and submission guides are ready."
+                    else "Roles, rules, FAQ, six-bot team and community guides refreshed. Welcome is for arrivals and departures."
                 ),
                 b.GOLD if failed else b.GREEN,
             )
@@ -390,6 +417,41 @@ def community_ai():
     return os.getenv("YUKI_PUBLIC_AI") == "1"
 
 
+def greeting_card(g, user, joining):
+    def link(slug):
+        channel = room(g, slug)
+        return f"<#{channel.id}>" if channel else "#" + slug
+
+    if joining:
+        e = public(
+            "🛗 Welcome to " + b.clean(g.name) + "!",
+            f"Welcome aboard, <@{user.id}>! Your first shift starts here.\n\n📜 Read {link('rules')}\n🎭 Pick your alerts in {link('roles')}\n💬 Meet your crew in {link('general')}\n\nIf the chicken asks for your keycard, say no.",
+        )
+        e.colour = 0x548FFF
+    else:
+        e = public(
+            "🌙 End of shift",
+            f"**{b.clean(user.display_name)}** has stepped out of the elevator.\n\nThanks for riding with us. I'll save you a spot on the next shift.",
+        )
+        e.colour = 0x9371D6
+    if g.member_count is not None:
+        e.set_footer(text=f"{g.member_count:,} members • You Asked For This!")
+    return e
+
+
+async def greeting(g, user, joining):
+    c = room(g, "welcome")
+    if not active(c, "welcome"):
+        return
+    e = greeting_card(g, user, joining)
+    name = "welcome.gif" if joining else "farewell.gif"
+    try:
+        with closing(discord.File("assets/" + name)) as gif:
+            await c.send(embed=e.set_image(url="attachment://" + name), file=gif)
+    except (discord.HTTPException, OSError):
+        await c.send(embed=e.set_image(url=None))
+
+
 def register(app):
     global b
     b = app
@@ -400,16 +462,16 @@ def register(app):
 
     @b.client.event
     async def on_member_join(member):
-        if member.guild.id != guild.id or member.bot:
+        if not b.intents.members or member.guild.id != guild.id or member.bot:
             return
-        c = room(member.guild, "welcome")
-        if active(c, "welcome"):
-            await c.send(
-                embed=public(
-                    "🛗 New employee",
-                    f"Welcome, {b.clean(member.display_name)}! Read **rules**, pick alerts in `/alerts` and try `/yuki`.",
-                )
-            )
+        await greeting(member.guild, member, True)
+
+    @b.client.event
+    async def on_raw_member_remove(payload):
+        if b.intents.members and payload.guild_id == guild.id and not payload.user.bot:
+            g = b.client.get_guild(guild.id)
+            if g:
+                await greeting(g, payload.user, False)
 
     @b.client.event
     async def on_message(m):
@@ -421,6 +483,10 @@ def register(app):
             or m.webhook_id
             or not m.content.strip()
         ):
+            return
+        if await social.listen(b.client, m, "yuki", b.db, guild.id, b.owner):
+            return
+        if os.getenv("YUKI_LISTEN") != "1" or m.content.startswith(("!", "<@")):
             return
         slug = next((s for s in [*FEEDS, "talk-to-yuki"] if active(m.channel, s)), None)
         if not slug or room(m.guild, slug) != m.channel:
@@ -446,7 +512,9 @@ def register(app):
                     content=f"📥 Saved as **#{num}** · {kind} · {n} supporter(s)", mention_author=False
                 )
 
-    @tree.command(guild=guild, description="Owner • Preview welcome, rules and voting panels")
+    @tree.command(
+        guild=guild, description="Owner • Refresh roles, guides and team, then link the welcome channel"
+    )
     async def onboard(i: discord.Interaction):
         if not b.is_founder(i):
             return await b.denied(i)
@@ -454,7 +522,7 @@ def register(app):
             i,
             b.card(
                 "Publish the studio guide?",
-                "Post or update one panel per matching channel. Existing member posts stay in place.\n\n"
+                "Refresh the team and guides. Move alerts to roles and remove only Yuki’s tracked old Clock in panel from welcome. Member posts stay in place.\n\n"
                 + ", ".join(PANELS)
                 + "\n\nWith YUKI_LISTEN enabled this also activates feedback collection and public AI chat if YUKI_PUBLIC_AI=1. See /status.",
             ),
@@ -476,14 +544,16 @@ def register(app):
         flags = {
             "AI credentials configured": configured(),
             "Public AI access": community_ai(),
-            "Message listener": b.intents.message_content,
-            "Join greetings": b.intents.members,
+            "Prefix chat": social.enabled(),
+            "Feedback listener": os.getenv("YUKI_LISTEN") == "1",
+            "Join and leave messages": b.intents.members,
+            "Welcome channel linked": bool(active(room(i.guild, "welcome"), "welcome")),
             "Manage Roles": i.guild.me.guild_permissions.manage_roles,
         }
         await b.reply(
             i,
             b.card(
-                "❄️ Yuki 5.5 • Systems",
+                "❄️ Yuki 6.0 • Systems",
                 "\n".join(("🟢 " if v else "⚪ ") + k for k, v in flags.items())
                 + f"\nPanels registered • {sum(bool(read(b.db,'feed:'+s)) for s in PANELS)}/{len(PANELS)}\nOpenAI spend and controls • `/budget`",
             ),

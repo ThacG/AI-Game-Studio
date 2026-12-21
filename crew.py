@@ -6,6 +6,7 @@ import journal
 import os
 import time
 from typing import Literal
+import social
 import discord
 from discord import app_commands
 from logic import connect
@@ -250,7 +251,7 @@ class CheckForm(discord.ui.Modal):
 
 class Specialist(discord.Client):
     def __init__(self, role, db, guild, owner):
-        super().__init__(intents=discord.Intents.none(), allowed_mentions=discord.AllowedMentions.none())
+        super().__init__(intents=social.intents(), allowed_mentions=discord.AllowedMentions.none())
         self.role, self.db, self.server, self.owner = role, db, discord.Object(id=guild), owner
         self.prefix = role.upper() + "_"
         self.tree = app_commands.CommandTree(self)
@@ -270,7 +271,11 @@ class Specialist(discord.Client):
             self.writer.cancel()
         await super().close()
 
+    async def on_message(self, message):
+        await social.listen(self, message, self.role, self.db, self.server.id, self.owner)
+
     async def on_ready(self):
+        social.ready(self, self.role, self.db, self.server.id, self.owner)
         print(f"{self.role.title()} online • {w.TEAM[self.role][1]}", flush=True)
 
     def brand(self, e):
@@ -383,9 +388,12 @@ class Specialist(discord.Client):
             question: app_commands.Range[str, 4, 700],
             ticket: app_commands.Range[int, 1, 999999999] = None,
             depth: Literal["auto", "quick", "standard", "deep"] = "auto",
+            share: bool = False,
         ):
             if not await self.guard(i):
                 return
+            if share and not social.linked(self.db, i.channel, self.owner):
+                raise ValueError("Share answers only in a linked, restricted studio room.")
             if role == "sage" and ticket:
                 raise ValueError("Sage uses aggregate questions. Leave the ticket blank.")
             if ticket:
@@ -426,6 +434,9 @@ class Specialist(discord.Client):
                         "INSERT OR REPLACE INTO specialist_notes VALUES(?,?,?,?,?)",
                         (role, ticket, question, result, int(time.time())),
                     )
+            if share and social.linked(self.db, i.channel, self.owner):
+                await i.channel.send(embed=social.card(role, safe(result, 3700)))
+                return await i.followup.send("Posted in this room.", ephemeral=True)
             await self.send(
                 i,
                 self.card(

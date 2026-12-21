@@ -1,6 +1,7 @@
 """Atlas is an independent Discord application. Its only handoff is the studio database."""
 
 import headquarters
+import development
 import pipeline
 import sys
 import io
@@ -8,6 +9,7 @@ import os
 import time
 from typing import Literal
 import workflows as w
+import social
 import discord
 from discord import app_commands
 from discord.ext import tasks
@@ -43,7 +45,11 @@ class Atlas(discord.Client):
         if os.getenv("ATLAS_DAILY") == "1":
             housekeeping.start()
 
+    async def on_message(self, message):
+        await social.listen(self, message, "atlas", db, guild.id, owner)
+
     async def on_ready(self):
+        social.ready(self, "atlas", db, guild.id, owner)
         print("Atlas online • Project manager", flush=True)
 
     async def close(self):
@@ -51,7 +57,7 @@ class Atlas(discord.Client):
         await super().close()
 
 
-client = Atlas(intents=discord.Intents.none(), allowed_mentions=discord.AllowedMentions.none())
+client = Atlas(intents=social.intents(), allowed_mentions=discord.AllowedMentions.none())
 tree = app_commands.CommandTree(client)
 
 
@@ -309,6 +315,7 @@ async def crew(i: discord.Interaction, ticket: int):
 
 
 headquarters.register(sys.modules[__name__])
+development.register(sys.modules[__name__])
 
 
 @tree.error

@@ -43,7 +43,7 @@ async def publish(n, brief, request):
     return pr["html_url"]
 
 
-async def handoff(n, brief):
+async def github(operation):
     token = os.getenv("ATLAS_GAME_PAT", "").strip()
     if not token:
         raise ValueError(
@@ -67,8 +67,12 @@ async def handoff(n, brief):
                 return await response.json()
 
         try:
-            return await publish(n, brief, request)
+            return await operation(request)
         except (aiohttp.ClientError, TimeoutError, KeyError, TypeError):
             raise ValueError(
                 "GitHub did not confirm completion. Inspect the branch before retrying."
             ) from None
+
+
+async def handoff(n, brief):
+    return await github(lambda request: publish(n, brief, request))

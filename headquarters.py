@@ -173,7 +173,11 @@ def register(a):
                 name="Latest period • includes holds",
                 value=f"${amount/1e6:.3f} of ${hub.cap(p[2])/1e6:.2f} · /budget",
             )
-        e.add_field(name="Tools", value="/route · /memory · /sage_journal · /game_pr", inline=False)
+        e.add_field(
+            name="Tools",
+            value="/route · /memory · /sage_journal · /game_pr\n/develop · /patch · /connect_studio",
+            inline=False,
+        )
         await a.reply(i, e)
 
     @command("Review an accepted ticket, assign work or clear an observed build")
