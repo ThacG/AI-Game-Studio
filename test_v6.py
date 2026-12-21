@@ -66,8 +66,28 @@ class V6(unittest.IsolatedAsyncioTestCase):
         self.assertIn("roles", await studio.publish_panels(self.guild))
         self.assertEqual(studio.read(self.db, "panel:" + str(self.c.id)), "777")
 
+    async def test_about_upgrade(self):
+        g = self.guild
+        c = studio.room(g, "about-us")
+        c.name = "📖・about-doubleg"
+        c.edit = AsyncMock()
+        studio.save(self.db, "panel:" + str(c.id), 777)
+        plan = await b.inventory(g)
+        self.assertIs(plan[4], c)
+        self.assertTrue(b.preview(g, plan)[1])
+        self.assertFalse(plan[1])
+        c.edit.assert_not_awaited()
+        await b.create_missing(g, plan)
+        c.edit.assert_awaited_once()
+        c.name = c.edit.await_args.kwargs["name"]
+        self.assertEqual(c.name, "📖・about-us")
+        self.assertIsNone((await b.inventory(g))[4])
+        await studio.publish_panels(g)
+        c.send.assert_not_awaited()
+        c.get_partial_message.assert_called_with(777)
+
     async def test_studio_guide(self):
-        c = studio.room(self.guild, "about-doubleg")
+        c = studio.room(self.guild, "about-us")
         self.assertFalse(c.overwrites_for(self.guild.default_role).send_messages)
         for _ in range(2):
             self.assertEqual(await studio.publish_panels(self.guild), [])
@@ -77,6 +97,7 @@ class V6(unittest.IsolatedAsyncioTestCase):
         self.assertLess(sum(map(len, cards)), 6000)
         body = " ".join(card.description for card in cards)
         for term in (
+            "https://doubleg.cc",
             "DoubleG Studio",
             "Thac and Mint",
             "You Asked For This!",

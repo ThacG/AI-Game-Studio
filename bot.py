@@ -40,14 +40,14 @@ INFO, COMMUNITY, IDEAS, LIVE, PRIVATE = (
 LAYOUT = {
     "🎮 CONTRACT CHAOS": "🎮・arcade 🏆・leaderboards 🎖️・achievements 🛒・gg-shop 📅・daily-contracts 🌟・hall-of-fame",
     social.DEPT: "❄️・community-management 🧭・project-management 🛠・programming 🎨・art-and-design 🧪・quality-assurance 📈・analytics",
-    INFO: "👋・welcome 📖・about-doubleg 🎭・roles 🏅・employee-ranks 📜・rules 📢・announcements 📰・patch-notes ❓・faq 🤖・meet-the-developers",
+    INFO: "👋・welcome 📖・about-us 🎭・roles 🏅・employee-ranks 📜・rules 📢・announcements 📰・patch-notes ❓・faq 🤖・meet-the-developers",
     COMMUNITY: "💬・general 🎮・game-discussion 📸・media 😂・memes 🤝・looking-for-group 🤖・talk-to-yuki",
     IDEAS: "💡・suggestions 👹・enemy-ideas 🌍・location-ideas 📋・contract-ideas 🌪️・modifier-ideas 🗳️・community-voting 🐛・bug-reports",
     LIVE: "🔨・currently-building 🎨・concept-art 📊・development-progress 🧪・testing-previews 🗺️・roadmap ✅・implemented-ideas",
     PRIVATE: "🏢・studio-hq 💬・studio-discussion 📚・session-logs 📥・approval-requests 📋・development-queue 🚨・critical-bugs 💰・ai-expenses 📊・daily-reports 📦・deployment-history ⚙️・bot-controls 📝・system-logs",
 }
 HINTS = {
-    "about-doubleg": "Start here • How to play, meet the team and share your first idea.",
+    "about-us": "Start here • How to play, meet the team and share your first idea.",
     "welcome": "Shift arrivals and departures • Choose your alerts in roles.",
     "talk-to-yuki": "Use /yuki to see available commands. Please leave out personal information.",
     "bug-reports": "Use /submit_ticket with bug. Include what happened and what you expected.",
@@ -311,6 +311,22 @@ async def inventory(g):
     cats = {key(c.name): c for c in channels if c.type == discord.ChannelType.category}
     used = {key(c.name): c for c in channels if c.type != discord.ChannelType.category}
     jobs, skipped = [], []
+    rename = None
+    info = cats.get(key(INFO))
+    legacy = [
+        c
+        for c in channels
+        if info
+        and c.type == discord.ChannelType.text
+        and c.category_id == info.id
+        and key(c.name) == key("about-doubleg")
+    ]
+    if legacy and key("about-us") not in used:
+        used[key("about-us")] = legacy[0]
+        if len(legacy) == 1:
+            rename = legacy[0]
+        else:
+            skipped.append("Multiple about-doubleg channels. Rename one to about-us manually.")
     for title, names in LAYOUT.items():
         cat = cats.get(key(title))
         todo = []
@@ -370,7 +386,7 @@ async def inventory(g):
             jobs.append((title, cat, todo))
     # Bind grants to the exact role IDs in the reviewed preview.
     grants = {name: tuple(r.id for r in match(roles, name)) for name in TESTERS}
-    return missing, jobs, skipped, grants
+    return missing, jobs, skipped, grants, rename
 
 
 def safe_voice(g, ch, title, roles):
@@ -435,7 +451,7 @@ def missing_perms(g, roles, jobs):
 
 
 def preview(g, items):
-    roles, jobs, skipped, grants = items
+    roles, jobs, skipped, grants, rename = items
     count = sum(len(names) for _, _, names in jobs)
     e = card(
         "🛗 Server setup  ·  Preview",
@@ -466,6 +482,12 @@ def preview(g, items):
             inline=False,
         )
     needed = missing_perms(g, roles, jobs)
+    if rename:
+        e.add_field(
+            name="Rename channel", value=f"<#{rename.id}> → 📖・about-us • Keep history and permissions."
+        )
+        if not g.me.guild_permissions.manage_channels and "Manage Channels" not in needed:
+            needed.append("Manage Channels")
     if any(len(ids) > 1 for ids in grants.values()):
         needed.append("Resolve duplicate Founder, Moderator or Alpha Tester roles")
     if needed:
@@ -474,23 +496,25 @@ def preview(g, items):
             value=", ".join(needed),
             inline=False,
         )
-    elif not (jobs or roles):
+    elif not (jobs or roles or rename):
         e.add_field(name="Nothing to create", value="Existing names were kept.")
     else:
         e.add_field(
-            name="Existing items stay unchanged",
+            name="Confirm setup",
             value="Nothing gets deleted, moved or posted. Confirm within 3 minutes.",
             inline=False,
         )
-    return e, bool((jobs or roles) and not needed)
+    return e, bool((jobs or roles or rename) and not needed)
 
 
 async def create_missing(g, items):
-    roles, jobs, _, grants = items
+    roles, jobs, _, grants, rename = items
     current = list(await g.fetch_roles())
     if any(tuple(r.id for r in match(current, name)) != ids or len(ids) > 1 for name, ids in grants.items()):
         raise ValueError("Staff roles changed")
     reason = "Yuki setup confirmed by a founder"
+    if rename:
+        await rename.edit(name="📖・about-us", reason=reason)
     for name in roles:
         created = await g.create_role(
             name=name,
@@ -571,13 +595,18 @@ class Setup(discord.ui.View):
                     e = card("Preview changed", "Run `/setup_server` again to check the latest layout.", GOLD)
                 else:
                     await create_missing(i.guild, items)
-                    roles, jobs, skipped, grants = items
+                    roles, jobs, skipped, grants, rename = items
                     e = card(
                         "✅ Server setup complete",
                         f"Created **{len(roles)} roles** and **{sum(len(names) for _,_,names in jobs)} channels**.\n"
                         "Review staff membership. Run /setup_v8 with Moderator and Support Staff, repeat with confirm=True, then /onboard. Keep Yuki above reward roles.",
                         GREEN,
                     )
+                    if rename:
+                        e.add_field(
+                            name="Renamed",
+                            value=f"<#{rename.id}> • Run /onboard to refresh the website links.",
+                        )
                     if skipped:
                         e.add_field(name="Review existing matches", value=", ".join(skipped)[:1000])
             except ValueError:

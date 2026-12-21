@@ -19,7 +19,7 @@ from logic import submit
 
 PANELS = {
     **{
-        slug: (title, body + "\nhttps://doublegstudios.netlify.app/" + path)
+        slug: (title, body + "\nhttps://doubleg.cc/" + path)
         for slug, title, body, path in [
             (
                 "arcade",
@@ -59,7 +59,7 @@ PANELS = {
             ),
         ]
     },
-    "about-doubleg": ("📖 About DoubleG Studio", ""),
+    "about-us": ("📖 About DoubleG Studio", ""),
     "employee-ranks": (
         "🏅 Employee ranks",
         "By default, chat in eligible public rooms to earn **5–10 XP once per minute** across the server. Even one letter earns 5 XP. Earn another point at 4, 8, 12, 16 and 20 letters. Repeats, commands, links and attachments earn nothing. The first level costs **100 XP**. Each level costs more and leftover XP carries over. There is no daily limit. Levels continue beyond 100. Elevator Legend is the final reward.\n\n"
@@ -227,6 +227,15 @@ def room(g, slug):
         for c in g.text_channels
         if c.category and b.key(c.category.name) == b.key(title) and b.key(c.name) == b.key(slug)
     ]
+    # Keep existing links working until a founder confirms the rename.
+    if slug == "about-us" and not rooms:
+        rooms = [
+            c
+            for c in g.text_channels
+            if c.category
+            and b.key(c.category.name) == b.key(title)
+            and b.key(c.name) == b.key("about-doubleg")
+        ]
     return rooms[0] if len(rooms) == 1 else None
 
 
@@ -294,6 +303,7 @@ def studio_guide(g):
         (
             "👋 Welcome to DoubleG Studio",
             "At DoubleG Studio, we make Roblox games with ideas from players like you. We’re building **You Asked For This!**\n\n"
+            "🌐 **[Visit doubleg.cc](https://doubleg.cc)** • [Play Contract Chaos](https://doubleg.cc/contracts) or [meet the crew](https://doubleg.cc/crew).\n\n"
             "Imagine you ask for a simple job. Catch one chicken. Easy, right? Then your friend adds a dinosaur to the supermarket. Now you have to survive the idea you both picked. That’s where the name comes from.\n\n"
             "👑 **Thac and Mint** run the studio. Seven AI teammates help us plan, make and test the game. The founders decide what goes into an update.",
             0x547DFF,
@@ -345,10 +355,10 @@ async def publish_panels(g):
             continue
         msgid = read(b.db, "panel:" + str(c.id))
         kw = {"embed": public(title, body), "view": Alerts() if slug == "roles" else None}
-        if slug == "about-doubleg":
+        if slug == "about-us":
             kw = {"embeds": studio_guide(g)}
         elif slug in ("meet-the-developers", "faq"):
-            kw["embed"].description += "\n\n📖 Start here • " + channel_link(g, "about-doubleg")
+            kw["embed"].description += "\n\n📖 Start here • " + channel_link(g, "about-us")
         try:
             if msgid:
                 try:
@@ -545,7 +555,7 @@ def greeting_card(g, user, joining):
     if joining:
         e = public(
             "🛗 Welcome to " + b.clean(g.name) + "!",
-            f"Welcome aboard, <@{user.id}>! Your first shift starts here.\n\n📖 Explore DoubleG Studio in {link('about-doubleg')}\n📜 Read {link('rules')}\n🎭 Pick your alerts in {link('roles')}\n💬 Meet your crew in {link('general')}\n\nUse /new for support or to reach Isla’s moderation team.\n\nIf the chicken asks for your keycard, say no.",
+            f"Welcome aboard, <@{user.id}>! Your first shift starts here.\n\n📖 Explore DoubleG Studio in {link('about-us')}\n📜 Read {link('rules')}\n🎭 Pick your alerts in {link('roles')}\n💬 Meet your crew in {link('general')}\n\nUse /new for support or to reach Isla’s moderation team.\n\nIf the chicken asks for your keycard, say no.",
         )
         e.colour = 0x548FFF
     else:

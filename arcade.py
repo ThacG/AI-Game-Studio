@@ -7,7 +7,7 @@ import v7core as v
 import discord
 
 RULES = Path(__file__).with_name("engine.mjs").read_text().replace("export ", "")
-SITE = "https://doublegstudios.netlify.app"
+SITE = "https://doubleg.cc"
 TEAM = "Yuki Atlas Nova Mira Echo Sage Isla".split()
 ROLES = {
     "first": "🐣 First Day",
