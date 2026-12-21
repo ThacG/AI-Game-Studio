@@ -56,6 +56,7 @@ class Server:
         self.channels.append(
             Entity(name, type=discord.ChannelType.text, category=category, category_id=category.id, **kwargs)
         )
+        return self.channels[-1]
 
 
 class Tests(unittest.IsolatedAsyncioTestCase):
@@ -75,10 +76,10 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         self.assertLess(len(e), 6000)
         self.assertFalse(s.channels)
         await b.create_missing(s, items)
-        self.assertEqual(len(s.roles), 10)
+        self.assertEqual(len(s.roles), 18)
         self.assertTrue(all(r.permissions.value == 0 for r in s.roles))
-        self.assertEqual(len(s.channels), 57)
-        self.assertEqual(len({b.key(c.name) for c in s.channels}), 57)
+        self.assertEqual(len(s.channels), 76)
+        self.assertEqual(len({b.key(c.name) for c in s.channels}), 76)
         for ch in s.channels:
             cat = getattr(ch, "category", ch)
             ow = ch.overwrites[s.default_role]
@@ -97,8 +98,12 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                     )
                     self.assertFalse(ow.speak)
                 continue
-            self.assertEqual(ow.view_channel, cat.name not in (b.PRIVATE, b.social.DEPT))
-            if cat.name in (b.INFO, b.LIVE):
+            self.assertEqual(
+                ow.view_channel,
+                cat.name not in (b.PRIVATE, b.social.DEPT)
+                and b.V7_SECTIONS.get(cat.name, "public") == "public",
+            )
+            if cat.name in (b.INFO, b.LIVE) or cat.name in b.V7_SECTIONS:
                 self.assertFalse(ow.send_messages)
         self.assertEqual((await b.inventory(s))[:3], ([], [], []))
         voice = next(
@@ -106,6 +111,41 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         )
         voice.overwrites[s.default_role].view_channel = True
         self.assertIn(voice.name, (await b.inventory(s))[2])
+
+    async def test_v7_upgrade(self):
+        s = Server()
+        legacy = {
+            name: color
+            for name, color in b.ROLES.items()
+            if name not in b.RANK_KEYS and name != "Support Staff"
+        }
+        s.roles.append(Entity("Employee"))
+        with patch.dict(b.ROLES, legacy, clear=True), patch.object(b.service, "SECTIONS", ()):
+            await b.create_missing(s, await b.inventory(s))
+        items = await b.inventory(s)
+        self.assertEqual(len(items[0]), 8)
+        await b.create_missing(s, items)
+        get = lambda k: b.v7core.get(self.db, k)
+        self.assertFalse(get("rank:10"))
+        self.assertFalse(get("support"))
+        self.assertFalse(get("mod"))
+        for name, k in b.RANK_KEYS.items():
+            if name != "Employee":
+                self.assertEqual(get(k), str(b.match(s.roles, name)[0].id))
+        for group, title, names in b.service.SECTIONS:
+            cat = next(c for c in s.channels if c.name == title)
+            self.assertEqual(get("category:" + group), str(cat.id))
+            for name in names:
+                self.assertEqual(get("room:" + name), str(next(c.id for c in s.channels if c.name == name)))
+        self.assertEqual((await b.inventory(s))[:3], ([], [], []))
+        room = next(c for c in s.channels if c.name == "ticket-logs")
+        s.channels.remove(room)
+        repair = await b.inventory(s)
+        self.assertEqual([j[2] for j in repair[1]], [["ticket-logs"]])
+        await b.create_missing(s, repair)
+        self.assertNotEqual(get("room:ticket-logs"), str(room.id))
+        b.v7core.put(self.db, "room:ticket-logs", 0)
+        self.assertEqual((await b.inventory(s))[:3], ([], [], ["ticket-logs"]))
 
     async def test_existing(self):
         s = Server()

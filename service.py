@@ -491,6 +491,30 @@ async def guide(c, slug):
         )
 
 
+SECTIONS = (
+    ("public", "🎫 SUPPORT CENTER", v.PUBLIC),
+    ("cases", "🔐 PRIVATE TICKETS", []),
+    ("support", "📁 SUPPORT STAFF", v.SUPPORT),
+    ("mod", "⚖️ MODERATION", v.MOD),
+)
+
+
+def section_permissions(g, key):
+    perms = {
+        g.default_role: discord.PermissionOverwrite(
+            view_channel=key == "public",
+            send_messages=False,
+            create_public_threads=False,
+            create_private_threads=False,
+            send_messages_in_threads=False,
+        ),
+        g.me: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True),
+    }
+    if key != "public":
+        v.grants(g, perms)
+    return perms
+
+
 async def provision(g, mod, support):
     v.put(d, "yuki", g.me.id)
     f = v.founder_role(g)
@@ -537,26 +561,8 @@ async def provision(g, mod, support):
     bot = await g.fetch_member(isla) if isla else None
     if bot:
         v.require(bot.bot)
-    for key, title, rooms in (
-        ("public", "🎫 SUPPORT CENTER", v.PUBLIC),
-        ("cases", "🔐 PRIVATE TICKETS", []),
-        ("support", "📁 SUPPORT STAFF", v.SUPPORT),
-        ("mod", "⚖️ MODERATION", v.MOD),
-    ):
-        perms = {
-            g.default_role: discord.PermissionOverwrite(
-                view_channel=key == "public",
-                send_messages=False,
-                create_public_threads=False,
-                create_private_threads=False,
-                send_messages_in_threads=False,
-            ),
-            g.me: discord.PermissionOverwrite(
-                view_channel=True, send_messages=True, read_message_history=True
-            ),
-        }
-        if key != "public":
-            v.grants(g, perms)
+    for key, title, rooms in SECTIONS:
+        perms = section_permissions(g, key)
         r = g.get_role(config(key, 0)) if key in ("support", "mod") else None
         if r:
             perms[r] = discord.PermissionOverwrite(

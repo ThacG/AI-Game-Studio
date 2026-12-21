@@ -1,6 +1,5 @@
 """Yuki • private ticket reviews and opt-in Discord server provisioning."""
 
-import asyncio
 import sys
 import studio, service, community, founder, v7core
 import social
@@ -40,7 +39,7 @@ INFO, COMMUNITY, IDEAS, LIVE, PRIVATE = (
 )
 LAYOUT = {
     social.DEPT: "❄️・community-management 🧭・project-management 🛠・programming 🎨・art-and-design 🧪・quality-assurance 📈・analytics",
-    INFO: "👋・welcome 🎭・roles 📜・rules 📢・announcements 📰・patch-notes ❓・faq 🤖・meet-the-developers",
+    INFO: "👋・welcome 🎭・roles 🏅・employee-ranks 📜・rules 📢・announcements 📰・patch-notes ❓・faq 🤖・meet-the-developers",
     COMMUNITY: "💬・general 🎮・game-discussion 📸・media 😂・memes 🤝・looking-for-group 🤖・talk-to-yuki",
     IDEAS: "💡・suggestions 👹・enemy-ideas 🌍・location-ideas 📋・contract-ideas 🌪️・modifier-ideas 🗳️・community-voting 🐛・bug-reports",
     LIVE: "🔨・currently-building 🎨・concept-art 📊・development-progress 🧪・testing-previews 🗺️・roadmap ✅・implemented-ideas",
@@ -52,7 +51,7 @@ HINTS = {
     "bug-reports": "Use /submit_ticket with bug. Include what happened and what you expected.",
     "development-queue": "Use /queue for private ticket reviews.",
 }
-lock = asyncio.Lock()
+lock = service.lock
 
 
 class Client(discord.Client):
@@ -274,6 +273,11 @@ STAFF = ("Founder", "Moderator")
 TESTERS = (*STAFF, "Alpha Tester")
 ALERTS = ("Game Updates", "Playtest Alerts")
 ROLES.update({"Game Updates": 0x78BBC9, "Playtest Alerts": 0xBB96EF})
+RANK_KEYS = {name: "rank:" + str(level) for level, name in v7core.LEVELS.items()}
+for name in RANK_KEYS:
+    ROLES.setdefault(name, 0x98A9BE)
+ROLES["Support Staff"] = 0x56BDB3
+V7_SECTIONS = {title: group for group, title, _ in service.SECTIONS}
 voice_names = {n: limit for group in VOICE.values() for n, limit in group.items()}
 
 
@@ -326,6 +330,28 @@ async def inventory(g):
                 skipped.append(name)
         if todo:
             jobs.append((title, cat, todo))
+    # Only trust saved IDs for helpdesk channels, including renamed rooms.
+    by_id = {c.id: c for c in channels}
+    for group, title, names in service.SECTIONS:
+        cat = by_id.get(int(v7core.get(db, "category:" + group, 0)))
+        if (cat is None and key(title) in cats) or (cat and cat.type != discord.ChannelType.category):
+            skipped.append(title)
+            continue
+        todo = []
+        for name in names:
+            existing = by_id.get(int(v7core.get(db, "room:" + name, 0)))
+            if existing is None and key(name) not in used:
+                todo.append(name)
+            elif (
+                not existing
+                or not cat
+                or existing.type != discord.ChannelType.text
+                or existing.category_id != cat.id
+                or existing.name != name
+            ):
+                skipped.append(name)
+        if todo or cat is None:
+            jobs.append((title, cat, todo))
     # Bind grants to the exact role IDs in the reviewed preview.
     grants = {name: tuple(r.id for r in match(roles, name)) for name in TESTERS}
     return missing, jobs, skipped, grants
@@ -358,6 +384,8 @@ def voice_rules(g, title, roles):
 
 
 def rules(g, title):
+    if title in V7_SECTIONS:
+        return service.section_permissions(g, V7_SECTIONS[title])
     # Supply explicit permissions at creation, even for existing categories.
     everyone = discord.PermissionOverwrite()
     if title in (PRIVATE, social.DEPT):
@@ -383,7 +411,9 @@ def missing_perms(g, roles, jobs):
         needed += ["manage_channels", "view_channel", "send_messages"]
     if any(n in voice_names for _, _, names in jobs for n in names):
         needed += ["connect", "speak"]
-    if any(t in (INFO, LIVE) for t, _, _ in jobs):
+    if any(t in V7_SECTIONS for t, _, _ in jobs):
+        needed.append("read_message_history")
+    if any(t in (INFO, LIVE) or t in V7_SECTIONS for t, _, _ in jobs):
         needed += ["create_public_threads", "create_private_threads", "send_messages_in_threads"]
     return [p.replace("_", " ").title() for p in needed if not getattr(g.me.guild_permissions, p)]
 
@@ -394,10 +424,14 @@ def preview(g, items):
     e = card(
         "🛗 Server setup  ·  Preview",
         f"**{len(roles)} roles  ·  {sum(c is None for _,c,_ in jobs)} categories  ·  {count} channels** to create\n"
-        "New public channels are visible to everyone. Information and Live Development are read-only for members. Management and Departments start with founders, administrators and Yuki. Run /connect_studio to link the other bots.",
+        "New public channels are visible to everyone. Information, Live Development and Support Center are read-only for members. Private text rooms start with founders, administrators and Yuki. Run /setup_v7 to link staff and enable chat XP, then /onboard for guides.",
     )
     for title, _, names in jobs:
-        e.add_field(name=title, value="  ·  ".join(n.split("・")[-1] for n in names), inline=False)
+        e.add_field(
+            name=title,
+            value="  ·  ".join(n.split("・")[-1] for n in names) or "Private rooms open on demand.",
+            inline=False,
+        )
     e.add_field(
         name="🔊 Voice access",
         value="Public rooms include 3 six-player shifts. Management calls allow Founder and Moderator. Alpha Playtest also allows Alpha Tester. Server owners and admins always have access. Check existing members of these roles before confirming.",
@@ -440,7 +474,7 @@ async def create_missing(g, items):
     current = list(await g.fetch_roles())
     if any(tuple(r.id for r in match(current, name)) != ids or len(ids) > 1 for name, ids in grants.items()):
         raise ValueError("Staff roles changed")
-    reason = "Yuki setup confirmed by server owner"
+    reason = "Yuki setup confirmed by a founder"
     for name in roles:
         created = await g.create_role(
             name=name,
@@ -449,6 +483,8 @@ async def create_missing(g, items):
             reason=reason,
         )
         current.append(created)
+        if name in RANK_KEYS:
+            v7core.put(db, RANK_KEYS[name], created.id)
         if name == "Inventor":
             v7core.put(db, "inventor", created.id)
         if name in ALERTS:
@@ -457,6 +493,11 @@ async def create_missing(g, items):
         perms = rules(g, title)
         if cat is None:
             cat = await g.create_category(title, overwrites=perms, reason=reason)
+            if title in V7_SECTIONS:
+                group = V7_SECTIONS[title]
+                v7core.put(db, "category:" + group, cat.id)
+                if group == "cases":
+                    v7core.put(db, "casecat:" + str(cat.id), 1)
         for name in names:
             if name in voice_names:
                 await g.create_voice_channel(
@@ -471,7 +512,11 @@ async def create_missing(g, items):
             topic = HINTS.get(slug)
             if not topic and title == IDEAS:
                 topic = "Discuss ideas here. Use /submit_ticket to put one in Yuki’s review queue."
-            await g.create_text_channel(name, category=cat, overwrites=perms, topic=topic, reason=reason)
+            channel = await g.create_text_channel(
+                name, category=cat, overwrites=perms, topic=topic, reason=reason
+            )
+            if title in V7_SECTIONS:
+                v7core.put(db, "room:" + name, channel.id)
 
 
 def is_founder(i):
@@ -511,7 +556,7 @@ class Setup(discord.ui.View):
                     e = card(
                         "✅ Server setup complete",
                         f"Created **{len(roles)} roles** and **{sum(len(names) for _,_,names in jobs)} channels**.\n"
-                        "Review private rooms. Run /setup_v7, /onboard and /connect_studio. Keep Manage Roles for alert buttons.",
+                        "Review staff membership. Run /setup_v7 with Moderator and Support Staff, repeat with confirm=True, then /onboard. Keep Yuki above reward roles.",
                         GREEN,
                     )
                     if skipped:

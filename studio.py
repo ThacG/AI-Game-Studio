@@ -18,6 +18,12 @@ from discord.ext import tasks
 from logic import submit
 
 PANELS = {
+    "employee-ranks": (
+        "🏅 Employee ranks",
+        "Chat in eligible public rooms to earn **5 XP at most once per minute** across the server. Repeats and commands earn nothing. Each **100 XP** adds a level.\n\n"
+        + "\n".join(f"**Level {level}** · {name}" for level, name in v7core.LEVELS.items())
+        + "\n\nCheck your progress with `/rank` or see the top employees with `/leaderboard`. Ranks are cosmetic and grant no staff access.",
+    ),
     "roles": (
         "🎭 Pick your notifications",
         "**Game Updates** • New contracts, floors and release notes.\n**Playtest Alerts** • Get notified when we need testers.\n\nTap a button to join, then tap again to leave. Neither role grants staff or private test access.",
