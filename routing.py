@@ -16,7 +16,7 @@ def choose(db, role, prompt, style="auto"):
     if style in ("journal", "meeting"):
         return Choice(LUNA, "low", "Sage journal" if style == "journal" else "Studio meeting")
     pin = db.execute("SELECT model FROM ai_models WHERE role=?", (role,)).fetchone()
-    if style == "quick" or role == "yuki":
+    if style == "quick" or (role == "yuki" and style!="standard"):
         choice = Choice(LUNA, "low", "short answer")
     elif style == "standard":
         choice = Choice(SOL, "medium", "standard")

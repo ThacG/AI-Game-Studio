@@ -8,6 +8,7 @@ import time
 import uuid
 from typing import Literal
 
+import v7core
 import discord
 from discord import app_commands
 import ai_hub as hub
@@ -214,7 +215,7 @@ def register(a):
     migrate(db)
 
     @a.tree.command(
-        guild=a.guild, description="Owner • Preview or queue one focused Nova edit and an Echo review"
+        guild=a.guild, description="Founder • Preview or queue one focused Nova edit and an Echo review"
     )
     async def develop(
         i: discord.Interaction,
@@ -227,12 +228,12 @@ def register(a):
     ):
         if not a.authorised(i):
             return await a.denied(i)
+        v7core.active(db)
         state, version, _ = pipeline.status(db, ticket)
         if state != "assigned":
             raise ValueError("Select an assigned ticket in /proposal.")
         if any(
-            x in instruction.lower()
-            for x in ("ghp_", "github_pat_", "sk-", "bearer ", "password=", "token=")
+            x in instruction.lower() for x in ("ghp_", "github_pat_", "sk-", "bearer ", "password=", "token=")
         ):
             raise ValueError("Remove credentials before preparing a patch.")
         if not confirm:
@@ -275,7 +276,7 @@ def register(a):
 
     @a.tree.command(
         guild=a.guild,
-        description="Owner • Inspect diff, retry, open a PR, verify checks or approve a tested merge",
+        description="Founder • Inspect diff, retry, open a PR, verify checks or approve a tested merge",
     )
     async def patch(
         i: discord.Interaction,
@@ -285,6 +286,8 @@ def register(a):
     ):
         if not a.authorised(i):
             return await a.denied(i)
+        if action in ("open", "merge", "retry"):
+            v7core.active(db)
         p = find(db, number)
         if action in ("retry", "open", "merge", "cancel") and not confirm:
             raise ValueError("Inspect /patch first. Repeat with confirm=True to perform this action.")

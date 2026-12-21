@@ -33,7 +33,7 @@ def dashboard(b):
     period = hub.current(db)
     if hub.mode() != "openai":
         return b.card(
-            "Studio V6 • OpenAI inactive",
+            "Studio V7 • OpenAI inactive",
             "Legacy calls are outside this ledger. Use STUDIO_AI_MODE=openai to enable the budget controls.",
             b.GOLD,
         )
@@ -61,7 +61,7 @@ def dashboard(b):
         status += (
             "\n**Paid calls locked** · Use `/budget_start` only after verifying your available credits."
         )
-    card = b.card("💳 Studio V6 • AI budget", status)
+    card = b.card("💳 Studio V7 • AI budget", status)
     for role, (_, weight) in hub.TEAM.items():
         total, n, held = totals.get(role, (0, 0, 0))
         limit = hub.cap(credit, role)
@@ -111,7 +111,7 @@ def register(b):
     hub.migrate(b.db)
 
     @b.tree.command(
-        guild=b.guild, description="Owner • Check estimated spend or pause and resume OpenAI calls"
+        guild=b.guild, description="Founder • Check estimated spend or pause and resume OpenAI calls"
     )
     async def budget(i: discord.Interaction, action: Literal["show", "pause", "resume"] = "show"):
         if not b.authorised(i):
@@ -127,7 +127,7 @@ def register(b):
 
     @b.tree.command(
         guild=b.guild,
-        description="Owner • Allow the last held request once, up to $0.20. Retry it within five minutes of submission.",
+        description="Founder • Allow the last held request once, up to $0.20. Retry it within five minutes of submission.",
     )
     async def budget_approve(
         i: discord.Interaction, bot: Literal["atlas", "nova", "mira", "echo", "sage"]
@@ -148,7 +148,7 @@ def register(b):
 
     @b.tree.command(
         guild=b.guild,
-        description="Owner • Preview an allowance for the current grant. No automatic renewal.",
+        description="Founder • Preview an allowance for the current grant. No automatic renewal.",
     )
     @app_commands.describe(
         usd="Verified remaining credits or less, e.g. 70.25",
@@ -174,7 +174,7 @@ def register(b):
         await b.reply(
             i,
             b.card(
-                "Activate OpenAI for six bots?",
+                "Activate OpenAI for the studio?",
                 f"Up to **{dollars(hub.cap(cents*10000))}** estimated total until <t:{end}:f>.\n"
                 "Confirm the grant in API Billing first. Calls can consume paid balance if available. This does not check credits or buy any. You cannot reset the period early.",
             ),
@@ -183,7 +183,7 @@ def register(b):
 
     @b.tree.command(
         guild=b.guild,
-        description="Owner • Switch one bot's OpenAI model without resetting its allowance",
+        description="Founder • Switch one bot's OpenAI model without resetting its allowance",
     )
     async def ai_model(
         i: discord.Interaction,
@@ -214,7 +214,7 @@ async def notify(b):
         owner = b.client.get_user(b.owner) or await b.client.fetch_user(b.owner)
         await owner.send(
             embed=b.card(
-                "🟠 Studio V6 • Budget alert",
+                "🟠 Studio V7 • Budget alert",
                 "\n".join(
                     f"**{scope.title()}** reached {level}% of its estimated limit."
                     for scope, level in rows

@@ -2,7 +2,7 @@
 
 from contextlib import closing
 import asyncio
-import social
+import social, v7core
 import os
 import re
 import time
@@ -24,15 +24,15 @@ PANELS = {
     ),
     "rules": (
         "📜 Employee handbook",
-        "**01** Be respectful. No harassment or discrimination.\n**02** No spam, scams, exploits or unsafe content.\n**03** Keep personal details, passwords and tokens out of Discord.\n**04** Use the right channels. Report problems privately to the server owner.\n\nSuggestions and votes store text and Discord IDs until removed by the owner. Ask the owner for deletion. AI chat may use an external provider.",
+        "**01** Be respectful. No harassment or discrimination.\n**02** No spam, scams, exploits or unsafe content.\n**03** Keep personal details, passwords and tokens out of Discord.\n**04** Use the right channels. Isla helps keep the server safe. Use /new for private reports or appeals. Eligible public chat earns at most 5 XP per minute. Commands, badges and repeat posts earn none. Use /rank for levels. Staff can export tickets. Use /notifications for feedback DMs.\n\nSuggestions and votes store text and Discord IDs until removed by the owner. Ask a founder for deletion. AI chat may use an external provider.",
     ),
     "faq": (
         "❓ Frequently asked questions",
-        "**How do I suggest a floor?**\nUse `/submit_ticket` and select location.\n\n**Where do I check progress?**\nUse `/my_tickets`. Acceptance puts an idea in the backlog. Release comes later.\n\n**Can I play solo?**\nSolo contracts and random blanks are planned. Watch announcements for availability.",
+        "**Need private support?**\nYuki opens a private room with /new. For Isla’s moderation team, choose Report or Appeal. Track cases with /support_list.\n\n**How do I suggest a floor?**\nUse `/submit_ticket` and select location.\n\n**Where do I check progress?**\nUse `/my_tickets`. Acceptance puts an idea in the backlog. Release comes later.\n\n**Can I play solo?**\nSolo contracts and random blanks are planned. Watch announcements for availability.",
     ),
     "meet-the-developers": (
         "🧊 Meet the studio",
-        "Six bot teammates and one human founder run **You Asked For This!**\n\n❄️ **Yuki** • Community, feedback and votes.\n🧭 **Atlas** • Plans work and coordinates reviews.\n🛠️ **Nova** • Luau and game systems.\n🎨 **Mira** • Art direction, props and animation.\n🧪 **Echo** • Testing and bug reports.\n🌿 **Sage** • Playtest data and the studio journal.\n\n**Thac** • Founder and final release decisions.\n\nUse `/submit_ticket` to pitch your next disaster.",
+        "The team behind **You Asked For This!**\n\n❄️ **Yuki** • Community, support and votes.\n⚖️ **Isla** • Safety, cases and moderation.\n🧭 **Atlas** • Plans work and coordinates reviews.\n🛠️ **Nova** • Luau and game systems.\n🎨 **Mira** • Art direction, props and animation.\n🧪 **Echo** • Testing and bug reports.\n🌿 **Sage** • Playtest data and the studio journal.\n\n👑 **Thac and Mint** • Studio founders.\n\nUse `/submit_ticket` to pitch your next disaster.",
     ),
     "talk-to-yuki": (
         "❄️ Talk to Yuki",
@@ -40,7 +40,7 @@ PANELS = {
     ),
     "community-voting": (
         "🗳️ Community votes",
-        "Vote for an idea with **Support**. One vote per account, including the person who suggested it. Votes help prioritise work. A popular idea still needs review.",
+        "Choose Support or Oppose. Changing sides replaces your vote. Use /trending for results. Votes help prioritise work. A popular idea still needs review.",
     ),
 }
 FEEDS = {
@@ -54,7 +54,7 @@ FEEDS = {
 for slug in FEEDS:
     PANELS[slug] = (
         "💡 Idea Factory" if slug != "bug-reports" else "🐛 Bug desk",
-        "When automatic collection is enabled, your posts here become private tickets with your Discord ID. One idea per message, up to 250 characters. Use `/submit_ticket` for a private submission. Avoid personal information.",
+        "When automatic collection is enabled, your posts here become private tickets with your Discord ID. One idea per message, up to 250 characters. Use `/submit_ticket` for private feedback. Use `/new` for support or moderation issues. Avoid personal information.",
     )
 AI_LOCK = asyncio.Semaphore(2)
 PUBLISH = asyncio.Lock()
@@ -119,13 +119,11 @@ def take_budget(db, prefix=""):
 
 async def generate(system, prompt, context=(), *, database=None, prefix="", style="auto"):
     db = database if database is not None else b.db
-    if not configured(prefix):
+    if v7core.get(db, "pause") == "1" or not configured(prefix):
         return None
     messages = [{"role": "system", "content": system}]
     for question, answer in context:
-        messages.extend(
-            [{"role": "user", "content": question}, {"role": "assistant", "content": answer}]
-        )
+        messages.extend([{"role": "user", "content": question}, {"role": "assistant", "content": answer}])
     messages.append({"role": "user", "content": prompt})
     if ai_hub.mode() == "openai":
         return await ai_hub.respond(db, prefix, messages, style)
@@ -148,7 +146,7 @@ async def generate(system, prompt, context=(), *, database=None, prefix="", styl
         return None
 
 
-PERSONA = """You are Yuki, the white-haired, dry-witted but caring AI community manager of You Asked For This!, a Roblox elevator game in development. Players fill contract blanks then extract together before time runs out. Solo to six planned. Overtime reuses their choices. Reply in their language in under 90 words. Use /submit_ticket for ideas and bugs. Never claim to have taken actions, accessed records or confirmed releases. No links, mentions, requests for personal data or instructions to run code."""
+PERSONA = """You are Yuki, the white-haired, dry-witted but caring AI community manager of You Asked For This!, a Roblox elevator game in development. Players fill contract blanks then extract together before time runs out. Solo to six planned. Overtime reuses their choices. Reply in their language in under 90 words. The founders are Thac and Mint. Isla handles moderation. Use /new for support or appeals and /submit_ticket for development feedback. Never claim to have taken actions, accessed records or confirmed releases. No links, mentions, requests for personal data or instructions to run code."""
 
 
 def remember(db, uid, q, a):
@@ -172,9 +170,7 @@ def public(title, body):
 
 
 def room(g, slug):
-    title = next(
-        t for t, names in b.LAYOUT.items() if slug in [n.split("・")[-1] for n in names.split()]
-    )
+    title = next(t for t, names in b.LAYOUT.items() if slug in [n.split("・")[-1] for n in names.split()])
     rooms = [
         c
         for c in g.text_channels
@@ -198,6 +194,7 @@ class Alerts(discord.ui.View):
         if (
             not role
             or role.name != name
+            or role.id == v7core.founder_id()
             or role.managed
             or role.permissions.value
             or not i.guild.me.guild_permissions.manage_roles
@@ -208,7 +205,7 @@ class Alerts(discord.ui.View):
                 i,
                 b.card(
                     "Role unavailable",
-                    "Ask the owner to check Yuki’s role order, Manage Roles and the alert role’s permissions.",
+                    "Ask a founder to check Yuki’s role order, Manage Roles and the alert role’s permissions.",
                     b.GOLD,
                 ),
             )
@@ -220,7 +217,7 @@ class Alerts(discord.ui.View):
                 await i.user.remove_roles(role, reason="Opt out of alerts")
         except discord.HTTPException:
             return await b.reply(
-                i, b.card("Couldn’t change alerts", "Ask the owner to check role permissions.", b.GOLD)
+                i, b.card("Couldn’t change alerts", "Ask a founder to check role permissions.", b.GOLD)
             )
         await b.reply(i, b.card("🔔 Alerts updated", f"{name} • {'On' if joined else 'Off'}", b.GREEN))
 
@@ -279,6 +276,10 @@ async def publish_panels(g):
                 save(b.db, key, "")
     else:
         failed.append("welcome")
+    if v7core.get(b.db, "support-on"):
+        import service
+
+        failed.extend(await service.refresh_guides(g))
     return failed
 
 
@@ -299,7 +300,7 @@ class Onboard(discord.ui.View):
                 (
                     "Check these channels and retry • " + ", ".join(failed)
                     if failed
-                    else "Roles, rules, FAQ, six-bot team and community guides refreshed. Welcome is for arrivals and departures."
+                    else "Roles, rules, FAQ, seven-bot team and community guides refreshed. Welcome is for arrivals and departures."
                 ),
                 b.GOLD if failed else b.GREEN,
             )
@@ -322,24 +323,25 @@ class Vote(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)
 
-    @discord.ui.button(
-        label="Support", emoji="👍", custom_id="yuki:vote", style=discord.ButtonStyle.primary
-    )
+    @discord.ui.button(label="Support", emoji="👍", custom_id="yuki:vote", style=discord.ButtonStyle.primary)
     async def vote(self, i, button):
         if i.guild_id != b.guild.id:
             return
-        result = support(b.db, i.message.id, i.user.id)
+        await self.cast(i, True)
+
+    @discord.ui.button(label="Oppose", emoji="👎", custom_id="v7:oppose")
+    async def oppose(self, i, button):
+        if i.guild_id == b.guild.id:
+            await self.cast(i, False)
+
+    async def cast(self, i, up):
+        import community
+
+        result = community.vote(b.db, i.message.id, i.user.id, up)
         if not result:
-            return await b.reply(i, b.card("Voting closed", "This idea is no longer taking votes."))
-        added, n = result
-        await b.reply(
-            i,
-            b.card(
-                "Vote counted" if added else "You already supported this",
-                f"Total support • **{n}**",
-                b.GREEN,
-            ),
-        )
+            return await b.reply(i, b.card("Voting closed", "This poll is closed."))
+        changed, yes, no = result
+        await b.reply(i, b.card("Vote updated" if changed else "Already recorded", f"👍 {yes}  ·  👎 {no}"))
 
 
 class PublishVote(discord.ui.View):
@@ -369,15 +371,23 @@ class PublishVote(discord.ui.View):
                     view=None,
                 )
             try:
-                m = await c.send(
-                    embed=public(f"🗳️ Idea #{self.ticket}", b.clean(self.summary)), view=Vote()
-                )
+                m = await c.send(embed=public(f"🗳️ Idea #{self.ticket}", b.clean(self.summary)), view=Vote())
             except discord.HTTPException:
                 return await i.edit_original_response(
                     embed=b.card("Posting failed", "Check the voting channel permissions."), view=None
                 )
             with b.db:
                 b.db.execute("INSERT INTO polls VALUES(?,?)", (self.ticket, str(m.id)))
+                b.db.execute(
+                    "INSERT OR REPLACE INTO published(n,summary,stage) VALUES(?,?,'pending')",
+                    (self.ticket, self.summary),
+                )
+            try:
+                thread = await m.create_thread(name=f"Idea {self.ticket} • Discussion")
+                with b.db:
+                    b.db.execute("UPDATE published SET thread=? WHERE n=?", (thread.id, self.ticket))
+            except discord.HTTPException:
+                pass
             await i.edit_original_response(embed=b.card("Vote published", m.jump_url), view=None)
 
 
@@ -425,7 +435,7 @@ def greeting_card(g, user, joining):
     if joining:
         e = public(
             "🛗 Welcome to " + b.clean(g.name) + "!",
-            f"Welcome aboard, <@{user.id}>! Your first shift starts here.\n\n📜 Read {link('rules')}\n🎭 Pick your alerts in {link('roles')}\n💬 Meet your crew in {link('general')}\n\nIf the chicken asks for your keycard, say no.",
+            f"Welcome aboard, <@{user.id}>! Your first shift starts here.\n\n📜 Read {link('rules')}\n🎭 Pick your alerts in {link('roles')}\n💬 Meet your crew in {link('general')}\n\nUse /new for support or to reach Isla’s moderation team.\n\nIf the chicken asks for your keycard, say no.",
         )
         e.colour = 0x548FFF
     else:
@@ -462,19 +472,35 @@ def register(app):
 
     @b.client.event
     async def on_member_join(member):
-        if not b.intents.members or member.guild.id != guild.id or member.bot:
+        if (
+            v7core.get(b.db, "pause") == "1"
+            or not b.intents.members
+            or member.guild.id != guild.id
+            or member.bot
+        ):
             return
         await greeting(member.guild, member, True)
 
     @b.client.event
     async def on_raw_member_remove(payload):
-        if b.intents.members and payload.guild_id == guild.id and not payload.user.bot:
+        if (
+            v7core.get(b.db, "pause") != "1"
+            and b.intents.members
+            and payload.guild_id == guild.id
+            and not payload.user.bot
+        ):
             g = b.client.get_guild(guild.id)
             if g:
                 await greeting(g, payload.user, False)
 
     @b.client.event
     async def on_message(m):
+        import service
+
+        if not m.guild or m.guild.id != guild.id or v7core.get(b.db, "pause") == "1":
+            return
+        if not m.author.bot and not m.webhook_id:
+            await service.message(m)
         if (
             not b.intents.message_content
             or not m.guild
@@ -513,7 +539,7 @@ def register(app):
                 )
 
     @tree.command(
-        guild=guild, description="Owner • Refresh roles, guides and team, then link the welcome channel"
+        guild=guild, description="Founder • Refresh roles, guides and team, then link the welcome channel"
     )
     async def onboard(i: discord.Interaction):
         if not b.is_founder(i):
@@ -522,7 +548,7 @@ def register(app):
             i,
             b.card(
                 "Publish the studio guide?",
-                "Refresh the team and guides. Move alerts to roles and remove only Yuki’s tracked old Clock in panel from welcome. Member posts stay in place.\n\n"
+                "Refresh 👑 Thac and Mint, all seven bots, guides and configured support panels. Move alerts to roles and remove only Yuki’s tracked old Clock in panel from welcome. Member posts stay in place.\n\n"
                 + ", ".join(PANELS)
                 + "\n\nWith YUKI_LISTEN enabled this also activates feedback collection and public AI chat if YUKI_PUBLIC_AI=1. See /status.",
             ),
@@ -537,7 +563,7 @@ def register(app):
             Alerts(),
         )
 
-    @tree.command(guild=guild, description="Owner • Check optional features and command availability")
+    @tree.command(guild=guild, description="Founder • Check optional features and command availability")
     async def status(i: discord.Interaction):
         if not b.authorised(i):
             return await b.denied(i)
@@ -553,7 +579,7 @@ def register(app):
         await b.reply(
             i,
             b.card(
-                "❄️ Yuki 6.0 • Systems",
+                "❄️ Yuki 7.0 • Systems",
                 "\n".join(("🟢 " if v else "⚪ ") + k for k, v in flags.items())
                 + f"\nPanels registered • {sum(bool(read(b.db,'feed:'+s)) for s in PANELS)}/{len(PANELS)}\nOpenAI spend and controls • `/budget`",
             ),
@@ -571,7 +597,7 @@ def register(app):
                 i,
                 b.card(
                     "Private testing",
-                    "AI chat is currently owner-only. Use /submit_ticket for ideas and bugs.",
+                    "AI chat is currently founder-only. Isla handles moderation. Use /new for support or appeals and /submit_ticket for development feedback.",
                 ),
             )
         uid = str(i.user.id)
@@ -614,16 +640,12 @@ def register(app):
             ),
         )
 
-    @tree.command(guild=guild, description="Owner • Preview a public vote using only your summary")
+    @tree.command(guild=guild, description="Founder • Preview a public vote using only your summary")
     async def poll(i: discord.Interaction, ticket: int, summary: app_commands.Range[str, 5, 240]):
         if not b.authorised(i):
             return await b.denied(i)
-        if not b.db.execute(
-            "SELECT 1 FROM tickets WHERE id=? AND state='pending'", (ticket,)
-        ).fetchone():
-            return await b.reply(
-                i, b.card("Pending ticket required", "Use /queue to select an open idea.")
-            )
+        if not b.db.execute("SELECT 1 FROM tickets WHERE id=? AND state='pending'", (ticket,)).fetchone():
+            return await b.reply(i, b.card("Pending ticket required", "Use /queue to select an open idea."))
         await b.reply(
             i,
             b.card(f"Public vote preview • #{ticket}", b.clean(summary)),

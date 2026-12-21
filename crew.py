@@ -6,7 +6,7 @@ import journal
 import os
 import time
 from typing import Literal
-import social
+import social, v7core
 import discord
 from discord import app_commands
 from logic import connect
@@ -48,9 +48,7 @@ def board(db, role, n):
             )
         else:
             field(e, "Playtests", "No data yet. Record aggregate results with `/sage_log`.")
-        field(
-            e, "Next step", "Use `/sage_batches` for recent entries. Export strips player identifiers."
-        )
+        field(e, "Next step", "Use `/sage_batches` for recent entries. Export strips player identifiers.")
     else:
         row = w.job(db, n)
         if not row:
@@ -284,7 +282,7 @@ class Specialist(discord.Client):
         else:
             e.set_author(name=self.role.title())
         e.set_footer(
-            text=f"Owner only  •  /{self.role}_ask for advice  •  AI {'configured' if configured(self.prefix) else 'off'}"
+            text=f"Founder only  •  /{self.role}_ask for advice  •  AI {'configured' if configured(self.prefix) else 'off'}"
         )
         return e
 
@@ -300,12 +298,12 @@ class Specialist(discord.Client):
         await i.response.send_message(**opts)
 
     async def guard(self, i):
-        if i.guild_id == self.server.id and i.user.id == self.owner:
+        if i.guild_id == self.server.id and v7core.privileged(i.user, self.owner):
             return True
         await self.send(
             i,
             self.card(
-                "🔒 Owner workspace", "Use Yuki’s `/submit_ticket` to report an issue or send an idea."
+                "🔒 Founder workspace", "Use Yuki’s `/submit_ticket` to report an issue or send an idea."
             ),
         )
         return False
@@ -352,7 +350,7 @@ class Specialist(discord.Client):
         if role != "sage":
 
             @command(
-                role, "Owner • Open " + w.TEAM[role][1] + " for an accepted ticket, or show the latest"
+                role, "Founder • Open " + w.TEAM[role][1] + " for an accepted ticket, or show the latest"
             )
             async def desk(i: discord.Interaction, ticket: app_commands.Range[int, 1, 999999999] = None):
                 if await self.guard(i):
@@ -373,14 +371,14 @@ class Specialist(discord.Client):
 
         else:
 
-            @command("sage", "Owner • See real ticket counts and manually logged playtest rates")
+            @command("sage", "Founder • See real ticket counts and manually logged playtest rates")
             async def stats(i: discord.Interaction):
                 if await self.guard(i):
                     await self.send(i, *self.render())
 
         @command(
             role + "_ask",
-            "Owner • Send your own sanitised question to " + role.title() + "’s optional AI provider",
+            "Founder • Send your own sanitised question to " + role.title() + "’s optional AI provider",
         )
         @app_commands.checks.cooldown(3, 60)
         async def ask(
@@ -440,8 +438,7 @@ class Specialist(discord.Client):
             await self.send(
                 i,
                 self.card(
-                    f"{w.TEAM[role][0]} {role.title()} • Advice"
-                    + (f" saved to #{ticket}" if ticket else ""),
+                    f"{w.TEAM[role][0]} {role.title()} • Advice" + (f" saved to #{ticket}" if ticket else ""),
                     safe(result, 3700),
                 ),
             )
@@ -449,7 +446,7 @@ class Specialist(discord.Client):
         if role == "nova":
 
             @command(
-                "nova_build", "Owner • Register a new revision for Echo and set Atlas’s task to testing"
+                "nova_build", "Founder • Register a new revision for Echo and set Atlas’s task to testing"
             )
             async def revision(
                 i: discord.Interaction,
@@ -466,7 +463,7 @@ class Specialist(discord.Client):
 
             @command(
                 "mira_design",
-                "Owner • Save or replace this ticket’s art direction and preview the asset manifest",
+                "Founder • Save or replace this ticket’s art direction and preview the asset manifest",
             )
             async def design(
                 i: discord.Interaction,
@@ -483,7 +480,7 @@ class Specialist(discord.Client):
 
         elif role == "echo":
 
-            @command("echo_check", "Owner • Record or update a manual QA result on Nova’s current build")
+            @command("echo_check", "Founder • Record or update a manual QA result on Nova’s current build")
             async def check(
                 i: discord.Interaction,
                 ticket: int,
@@ -499,9 +496,7 @@ class Specialist(discord.Client):
 
         elif role == "sage":
 
-            @command(
-                "sage_log", "Owner • Log a unique batch of playtest runs, without player identifiers"
-            )
+            @command("sage_log", "Founder • Log a unique batch of playtest runs, without player identifiers")
             @app_commands.describe(
                 batch="Unique label, e.g. alpha-01",
                 started="Total runs started",
@@ -520,7 +515,7 @@ class Specialist(discord.Client):
                 w.sample(self.db, batch, started, completed, extracted)
                 await self.send(i, *self.render())
 
-            @command("sage_batches", "Owner • Review the latest ten manual playtest batches")
+            @command("sage_batches", "Founder • Review the latest ten manual playtest batches")
             async def batches(i: discord.Interaction):
                 if not await self.guard(i):
                     return
@@ -534,10 +529,8 @@ class Specialist(discord.Client):
                     i, self.card("📒 Playtest log", text or "No manual playtests yet. Use /sage_log.")
                 )
 
-            @command("sage_remove", "Owner • Remove a mistaken manual batch by its exact label")
-            async def remove(
-                i: discord.Interaction, batch: app_commands.Range[str, 1, 50], confirm: bool
-            ):
+            @command("sage_remove", "Founder • Remove a mistaken manual batch by its exact label")
+            async def remove(i: discord.Interaction, batch: app_commands.Range[str, 1, 50], confirm: bool):
                 if not await self.guard(i):
                     return
                 if not confirm:

@@ -81,7 +81,7 @@ class Specialists(unittest.IsolatedAsyncioTestCase):
             for i in (user(uid=10), user(guild=72)):
                 self.assertFalse(await v.interaction_check(i))
                 self.assertTrue(i.response.send_message.await_args.kwargs["ephemeral"])
-                self.assertIn("Owner", i.response.send_message.await_args.kwargs["embed"].title)
+                self.assertIn("Founder", i.response.send_message.await_args.kwargs["embed"].title)
             self.assertTrue(await v.interaction_check(user()))
             v.stop()
 

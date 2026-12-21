@@ -128,14 +128,14 @@ def register(app):
     migrate(app.db)
     command = lambda name, desc: app.tree.command(name=name, description=desc, guild=app.server)
 
-    @command("sage_note", "Owner • Include a non-sensitive decision in the next session summary")
+    @command("sage_note", "Founder • Include a non-sensitive decision in the next session summary")
     async def note(i: discord.Interaction, decision: app_commands.Range[str, 3, 400]):
         if not await app.guard(i):
             return
         if re.search(r"(?i)sk-|ghp_|github_pat_|bearer |token=|password=", decision):
             raise ValueError("Keep credentials out of studio notes.")
         with app.db:
-            app.db.execute("INSERT INTO activity VALUES(NULL,unixepoch(),?)", ("Owner • " + decision,))
+            app.db.execute("INSERT INTO activity VALUES(NULL,unixepoch(),?)", ("Founder • " + decision,))
         await app.send(
             i,
             app.card(
@@ -144,7 +144,7 @@ def register(app):
             ),
         )
 
-    @command("sage_close", "Owner • Summarise the oldest open session now. Uses Luna when enabled.")
+    @command("sage_close", "Founder • Summarise the oldest open session now. Uses Luna when enabled.")
     async def finish(i: discord.Interaction):
         if not await app.guard(i):
             return
@@ -158,7 +158,7 @@ def register(app):
             ),
         )
 
-    @command("sage_journal", "Owner • Download all closed sessions in one Markdown document")
+    @command("sage_journal", "Founder • Download all closed sessions in one Markdown document")
     async def export(i: discord.Interaction):
         if not await app.guard(i):
             return

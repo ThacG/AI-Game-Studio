@@ -2,7 +2,7 @@
 
 import asyncio
 import sys
-import studio
+import studio, service, community, founder, v7core
 import social
 import os
 import unicodedata
@@ -58,11 +58,14 @@ lock = asyncio.Lock()
 class Client(discord.Client):
     async def setup_hook(self):
         studio.start(self)
+        self.add_view(service.Panel())
+        self.add_view(service.Controls())
         await tree.sync(guild=guild)
 
     async def on_ready(self):
+        v7core.spawn(self, service.upkeep)
         social.ready(self, "yuki", db, guild.id, owner)
-        print("StudioRelay online • Yuki 6.0", flush=True)
+        print("StudioRelay online • Yuki 7.0", flush=True)
 
 
 intents = discord.Intents.none()
@@ -96,11 +99,11 @@ async def reply(i, embed, view=None):
 
 
 def authorised(i):
-    return i.guild_id == guild.id and i.user.id == owner
+    return i.guild_id == guild.id and v7core.privileged(i.user, owner)
 
 
 async def denied(i):
-    await reply(i, card("🔒 Owner only", "Use `/submit_ticket` to send an idea or bug.", GOLD))
+    await reply(i, card("🔒 Founder only", "Use `/submit_ticket` to send an idea or bug.", GOLD))
 
 
 @tree.command(guild=guild, description="See how to submit an idea or report a bug")
@@ -117,8 +120,13 @@ async def yuki(i: discord.Interaction):
         inline=False,
     )
     e.add_field(
-        name="❄️ Yuki 6.0",
+        name="❄️ Yuki 7.0",
         value="`/ask` Private AI chat · `/forget` Clear memory\n`/my_tickets` Your votes and requests · `/alerts` Notification roles\n`!yuki help` Public tips · **roles** Alert buttons",
+        inline=False,
+    )
+    e.add_field(
+        name="🎫 Help centre",
+        value="/support · /new · /support_list · /ticket_help\n/rank · /leaderboard · /trending · /notifications",
         inline=False,
     )
     if authorised(i):
@@ -128,8 +136,8 @@ async def yuki(i: discord.Interaction):
             inline=False,
         )
         e.add_field(
-            name="🔑 Owner tools",
-            value="`/queue` Review tickets\n`/decide` Decide by ID\n`/setup_server` Preview server layout",
+            name="🔑 Founder tools",
+            value="`/queue` Review tickets\n`/decide` Decide by ID\n`/setup_server` Preview server layout\n/setup_v7 • Support and moderation · /control • Founder desk",
             inline=False,
         )
     await reply(i, e)
@@ -143,9 +151,7 @@ def ticket_card(num, kind, text, state, n):
     return e
 
 
-@tree.command(
-    guild=guild, description="Send an idea or bug privately to the owner. No personal details."
-)
+@tree.command(guild=guild, description="Send an idea or bug privately to the founders. No personal details.")
 @app_commands.checks.cooldown(3, 60)
 async def submit_ticket(
     i: discord.Interaction,
@@ -171,9 +177,7 @@ def decide_ticket(num, state, actor):
     if not review(db, num, state, actor, owner):
         return card("Already reviewed or missing", "Open `/queue` to see current tickets.", GOLD)
     kind, body = db.execute("SELECT kind,body FROM tickets WHERE id=?", (num,)).fetchone()
-    return card(
-        f"{STATUS[state][0]}  ·  #{num:04}", f"**{kind.title()}**\n{clean(body)}", STATUS[state][1]
-    )
+    return card(f"{STATUS[state][0]}  ·  #{num:04}", f"**{kind.title()}**\n{clean(body)}", STATUS[state][1])
 
 
 class QueueView(discord.ui.View):
@@ -188,8 +192,8 @@ class QueueView(discord.ui.View):
             return card("📭 Queue clear", note + "No tickets in this list.", GREEN), None
         self.offset = min(max(self.offset, 0), count - 1)
         num, kind, body, n = db.execute(
-            """SELECT id,kind,body,count(*) AS n FROM tickets
-            JOIN votes ON ticket=id WHERE state=? GROUP BY id ORDER BY n DESC,id LIMIT 1 OFFSET ?""",
+            """SELECT id,kind,body,count(voter) AS n FROM tickets
+            LEFT JOIN votes ON ticket=id WHERE state=? GROUP BY id ORDER BY n DESC,id LIMIT 1 OFFSET ?""",
             (self.state, self.offset),
         ).fetchone()
         self.num = num
@@ -215,7 +219,7 @@ class QueueView(discord.ui.View):
     async def change(self, i, step=0, state=None):
         note = ""
         if state:
-            note = decide_ticket(self.num, state, i.user.id).title + "\n"
+            note = decide_ticket(self.num, state, i.user).title + "\n"
         # Fresh view per page binds each decision to the displayed ticket.
         e, view = QueueView(self.state, self.offset + step).render(note)
         self.stop()
@@ -238,14 +242,14 @@ class QueueView(discord.ui.View):
         await self.change(i, 1)
 
 
-@tree.command(guild=guild, description="Owner • Browse tickets by support and review them with buttons")
+@tree.command(guild=guild, description="Founder • Browse tickets by support and review them with buttons")
 async def queue(i: discord.Interaction, state: Literal["pending", "accepted", "declined"] = "pending"):
     if not authorised(i):
         return await denied(i)
     await reply(i, *QueueView(state).render())
 
 
-@tree.command(guild=guild, description="Owner • Accept into the backlog or decline by ticket number")
+@tree.command(guild=guild, description="Founder • Accept into the backlog or decline by ticket number")
 async def decide(
     i: discord.Interaction,
     ticket: app_commands.Range[int, 1, 999999999],
@@ -253,7 +257,7 @@ async def decide(
 ):
     if not authorised(i):
         return await denied(i)
-    await reply(i, decide_ticket(ticket, decision, i.user.id))
+    await reply(i, decide_ticket(ticket, decision, i.user))
 
 
 def key(name):
@@ -313,7 +317,9 @@ async def inventory(g):
                     or any(
                         perm.view_channel
                         for target, perm in existing.overwrites.items()
-                        if target.id not in (g.me.id, g.owner_id) and not social.known(db, target.id)
+                        if target.id not in (g.me.id, g.owner_id)
+                        and not v7core.founder_grant(g, target)
+                        and not social.known(db, target.id)
                     )
                 )
             ):
@@ -363,10 +369,12 @@ def rules(g, title):
             everyone.create_public_threads = False
             everyone.create_private_threads = False
             everyone.send_messages_in_threads = False
-    return {
+    permissions = {
         g.default_role: everyone,
         g.me: discord.PermissionOverwrite(view_channel=True, send_messages=True),
     }
+
+    return v7core.grants(g, permissions) if title in (PRIVATE, social.DEPT) else permissions
 
 
 def missing_perms(g, roles, jobs):
@@ -386,7 +394,7 @@ def preview(g, items):
     e = card(
         "🛗 Server setup  ·  Preview",
         f"**{len(roles)} roles  ·  {sum(c is None for _,c,_ in jobs)} categories  ·  {count} channels** to create\n"
-        "New public channels are visible to everyone. Information and Live Development are read-only for members. Management and Departments start owner/admin + Yuki only. Run /connect_studio to link the other bots.",
+        "New public channels are visible to everyone. Information and Live Development are read-only for members. Management and Departments start with founders, administrators and Yuki. Run /connect_studio to link the other bots.",
     )
     for title, _, names in jobs:
         e.add_field(name=title, value="  ·  ".join(n.split("・")[-1] for n in names), inline=False)
@@ -430,9 +438,7 @@ def preview(g, items):
 async def create_missing(g, items):
     roles, jobs, _, grants = items
     current = list(await g.fetch_roles())
-    if any(
-        tuple(r.id for r in match(current, name)) != ids or len(ids) > 1 for name, ids in grants.items()
-    ):
+    if any(tuple(r.id for r in match(current, name)) != ids or len(ids) > 1 for name, ids in grants.items()):
         raise ValueError("Staff roles changed")
     reason = "Yuki setup confirmed by server owner"
     for name in roles:
@@ -443,6 +449,8 @@ async def create_missing(g, items):
             reason=reason,
         )
         current.append(created)
+        if name == "Inventor":
+            v7core.put(db, "inventor", created.id)
         if name in ALERTS:
             studio.save(db, "role:" + name, created.id)
     for title, cat, names in jobs:
@@ -496,16 +504,14 @@ class Setup(discord.ui.View):
             try:
                 items = await inventory(i.guild)
                 if items != self.items or missing_perms(i.guild, *items[:2]):
-                    e = card(
-                        "Preview changed", "Run `/setup_server` again to check the latest layout.", GOLD
-                    )
+                    e = card("Preview changed", "Run `/setup_server` again to check the latest layout.", GOLD)
                 else:
                     await create_missing(i.guild, items)
                     roles, jobs, skipped, grants = items
                     e = card(
                         "✅ Server setup complete",
                         f"Created **{len(roles)} roles** and **{sum(len(names) for _,_,names in jobs)} channels**.\n"
-                        "Review private rooms. Run `/onboard` then `/connect_studio`. Keep Manage Roles for alert buttons.",
+                        "Review private rooms. Run /setup_v7, /onboard and /connect_studio. Keep Manage Roles for alert buttons.",
                         GREEN,
                     )
                     if skipped:
@@ -526,17 +532,14 @@ class Setup(discord.ui.View):
         await i.response.edit_message(embed=card("Setup cancelled", "No changes made."), view=None)
 
 
-@tree.command(
-    guild=guild, description="Server owner • Preview and create missing categories, channels and roles"
-)
-@app_commands.default_permissions(manage_guild=True)
+@tree.command(guild=guild, description="Founder • Preview and create missing categories, channels and roles")
 async def setup_server(i: discord.Interaction):
     if not is_founder(i):
         return await reply(
             i,
             card(
-                "🔒 Server owner required",
-                "Only the server owner matching OWNER_ID can set up this server.",
+                "🔒 Founder required",
+                "Ask a configured Founder or the server owner to run setup.",
                 GOLD,
             ),
         )
@@ -549,15 +552,19 @@ async def setup_server(i: discord.Interaction):
 @tree.error
 async def error(i, exc):
     if isinstance(exc, app_commands.CommandOnCooldown):
-        return await reply(
-            i, card("One moment", f"Try again in {int(exc.retry_after)+1} seconds.", GOLD)
-        )
+        return await reply(i, card("One moment", f"Try again in {int(exc.retry_after)+1} seconds.", GOLD))
+    reason = getattr(exc, "original", exc)
+    if isinstance(reason, ValueError):
+        return await reply(i, card("Check this step", str(reason)[:500]))
     print("Command error", type(getattr(exc, "original", exc)).__name__, flush=True)
     await reply(i, card("Command unavailable", "Check permissions and Railway logs, then retry.", RED))
 
 
 studio.register(sys.modules[__name__])
 social.register(sys.modules[__name__])
+service.register(sys.modules[__name__])
+community.register(sys.modules[__name__])
+founder.recovery(sys.modules[__name__])
 
 if __name__ == "__main__":
     client.run(os.environ["YUKI_TOKEN"])

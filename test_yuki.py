@@ -43,13 +43,7 @@ class Server:
 
     async def create_voice_channel(self, name, category, **kwargs):
         self.channels.append(
-            Entity(
-                name,
-                type=discord.ChannelType.voice,
-                category=category,
-                category_id=category.id,
-                **kwargs
-            )
+            Entity(name, type=discord.ChannelType.voice, category=category, category_id=category.id, **kwargs)
         )
         return self.channels[-1]
 
@@ -60,9 +54,7 @@ class Server:
 
     async def create_text_channel(self, name, category, **kwargs):
         self.channels.append(
-            Entity(
-                name, type=discord.ChannelType.text, category=category, category_id=category.id, **kwargs
-            )
+            Entity(name, type=discord.ChannelType.text, category=category, category_id=category.id, **kwargs)
         )
 
 
@@ -105,7 +97,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                     )
                     self.assertFalse(ow.speak)
                 continue
-            self.assertEqual(ow.view_channel, cat.name not in (b.PRIVATE,b.social.DEPT))
+            self.assertEqual(ow.view_channel, cat.name not in (b.PRIVATE, b.social.DEPT))
             if cat.name in (b.INFO, b.LIVE):
                 self.assertFalse(ow.send_messages)
         self.assertEqual((await b.inventory(s))[:3], ([], [], []))
@@ -134,7 +126,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         await v.change(interaction, state="accepted")
         self.assertEqual(interaction.response.edit_message.await_args.kwargs["embed"].description, "A")
         self.assertEqual(b.QueueView("accepted").render()[0].description, "B")
-        self.assertEqual(len([cmd.to_dict(b.tree) for cmd in b.tree.get_commands(guild=b.guild)]), 18)
+        self.assertEqual(len([cmd.to_dict(b.tree) for cmd in b.tree.get_commands(guild=b.guild)]), 67)
 
     async def test_existing_v2(self):
         s = Server()
@@ -201,6 +193,10 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             atlas,
             {
+                "control",
+                "approval",
+                "studio_setting",
+                "emergency",
                 "atlas",
                 "task",
                 "brief",
@@ -214,17 +210,19 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                 "forget_rule",
                 "route",
                 "game_pr",
-                "develop","patch",
+                "develop",
+                "patch",
                 "handoff",
             },
         )
         self.assertFalse(yuki & atlas)
         self.assertIsNot(b.client, a.client)
-        self.assertEqual(a.client.intents.value, 0)
+        self.assertTrue(a.client.intents.guilds)
+        self.assertFalse(a.client.intents.members)
         i = SimpleNamespace(guild_id=a.guild.id, user=Entity("member"), response=AsyncMock())
         i.response.is_done = lambda: False
         await a.atlas.callback(i)
-        self.assertEqual(i.response.send_message.await_args.kwargs["embed"].title, "Owner only")
+        self.assertEqual(i.response.send_message.await_args.kwargs["embed"].title, "Founder only")
 
     async def test_token_isolation(self):
         env = {
@@ -259,13 +257,9 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                 a.migrate(second)
                 self.assertEqual(a.task_data(second, num)[2], "backlog")
                 with second:
-                    second.execute(
-                        "UPDATE jobs SET stage='testing',brief='Keep me' WHERE ticket=?", (num,)
-                    )
+                    second.execute("UPDATE jobs SET stage='testing',brief='Keep me' WHERE ticket=?", (num,))
                 b.studio.migrate(y)
-                self.assertEqual(
-                    y.execute("SELECT stage,brief FROM jobs").fetchone(), ("testing", "Keep me")
-                )
+                self.assertEqual(y.execute("SELECT stage,brief FROM jobs").fetchone(), ("testing", "Keep me"))
                 self.assertEqual(a.rank(second)[0][0], num)
                 with patch.object(a, "db", second):
                     self.assertIn("Atlas", a.report().title)

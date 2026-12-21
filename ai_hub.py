@@ -1,4 +1,4 @@
-"""Studio V6. Ledger amounts are integer micro-USD. No plaintext prompt or credential logging."""
+"""Studio V7. Ledger amounts are integer micro-USD. No plaintext prompt or credential logging."""
 
 import asyncio
 import hashlib
@@ -269,7 +269,8 @@ async def local_fallback(db, prefix, messages):
 
 async def respond(db, prefix, messages, style="auto", *, patch=False):
     role = prefix.rstrip("_").lower() or "yuki"
-    if role not in TEAM or not configured(prefix) or mode() != "openai":
+    import v7core
+    if v7core.get(db,"pause")=="1" or role not in TEAM or not configured(prefix) or mode() != "openai":
         return
     async with LOCK:
         route = routing.choose(db, role, messages[-1]["content"], style)
@@ -319,7 +320,7 @@ async def respond(db, prefix, messages, style="auto", *, patch=False):
                         "insufficient_quota",
                     ):
                         state = "credits exhausted"
-                    print(f"Studio V6 • {role} • API HTTP {status} • {state}", flush=True)
+                    print(f"Studio V7 • {role} • API HTTP {status} • {state}", flush=True)
                 return
             if data.get("status") != "completed":
                 state = "incomplete"

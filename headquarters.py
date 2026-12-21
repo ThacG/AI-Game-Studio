@@ -140,7 +140,7 @@ def register(a):
     flow.migrate(db)
 
     def command(desc):
-        return a.tree.command(guild=a.guild, description="Owner • " + desc)
+        return a.tree.command(guild=a.guild, description="Founder • " + desc)
 
     async def show(i, n, practice=False):
         panel = Panel(a, n, practice)

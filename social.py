@@ -11,7 +11,7 @@ import discord
 import ai_hub as hub
 import workflows as w
 import pipeline
-import development
+import development, v7core
 
 DEPT = "🎛 AI DEPARTMENTS"
 DESK = dict(
@@ -55,6 +55,8 @@ def enabled():
 
 def intents():
     i = discord.Intents.none()
+    if v7core.founder_id():
+        i.guilds = True
     if enabled():
         i.guilds = i.guild_messages = i.message_content = True
     return i
@@ -79,7 +81,10 @@ def known(db, uid):
 
 def private(db, c, owner):
     return c.overwrites_for(c.guild.default_role).view_channel is False and all(
-        not perm.view_channel or target.id == owner or known(db, target.id)
+        not perm.view_channel
+        or target.id == owner
+        or v7core.founder_grant(c.guild, target)
+        or known(db, target.id)
         for target, perm in c.overwrites.items()
     )
 
@@ -112,6 +117,10 @@ def queue_text(db, who=None, approvals=False):
 
 
 def content(db, slug):
+    if slug == "approval-requests":
+        import founder
+
+        return founder.inbox(db) + "\nOpen /control for private decisions."
     rows = pipeline.queue(db)
     if slug in PUBLIC:
         # Never copy ticket IDs, names, raw reports or owner messages into public channels.
@@ -132,6 +141,7 @@ def content(db, slug):
         people = " · ".join(
             ("🟢" if now - float(get(db, "beat:" + r) or 0) < 95 else "⚪") + r.title() for r in DESK
         )
+        people += " · " + ("🟢" if now - int(v7core.get(db, "heartbeat", 0)) < 120 else "⚪") + "Isla"
         return (
             people
             + "\n\n"
@@ -152,9 +162,7 @@ def content(db, slug):
             )
         )
     if slug == "session-logs":
-        if not db.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='journal'"
-        ).fetchone():
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='journal'").fetchone():
             return "Waiting for Sage."
         row = db.execute("SELECT ended,body FROM journal ORDER BY last_event DESC LIMIT 1").fetchone()
         return (
@@ -212,6 +220,9 @@ async def tick(client, role, db, gid, owner):
             if client.is_ready():
                 put(db, "beat:" + role, int(time.time()))
                 g = client.get_guild(gid)
+                if v7core.get(db, "pause") == "1":
+                    await asyncio.sleep(10)
+                    continue
                 await development.work(db, role)
                 if g and role == "yuki" and get(db, "boards"):
                     await boards(studio.b, g)
@@ -260,7 +271,7 @@ def persona(role):
     return (
         f"You are {role.title()} at You Asked For This!, a Roblox elevator studio. "
         + (
-            "Plan tasks, prioritise risks and ask for owner approval."
+            "Plan tasks, prioritise risks and ask for founder approval."
             if role == "atlas"
             else w.TEAM[role][4]
         )
@@ -273,6 +284,7 @@ async def listen(client, m, role, db, gid, owner):
 
     if (
         not enabled()
+        or v7core.get(db, "pause") == "1"
         or not m.guild
         or m.guild.id != gid
         or m.author.bot
@@ -282,7 +294,7 @@ async def listen(client, m, role, db, gid, owner):
         return False
     c = m.channel
     slug = linked(db, c, owner)
-    staff = bool(slug and m.author.id == owner)
+    staff = bool(slug and v7core.privileged(m.author, owner))
     public = (
         role == "yuki"
         and not slug
@@ -349,9 +361,7 @@ async def listen(client, m, role, db, gid, owner):
             body = (
                 "\n".join(
                     f"**{r}** · {v}"
-                    for r, v in db.execute(
-                        "SELECT scope,body FROM studio_rules ORDER BY id DESC LIMIT 6"
-                    )
+                    for r, v in db.execute("SELECT scope,body FROM studio_rules ORDER BY id DESC LIMIT 6")
                 )
                 or "Use /remember to set a rule."
             )
@@ -479,11 +489,7 @@ async def meeting_turn(client, role, db, g, owner):
             style="meeting",
         )
         job["cap"] -= MEETING_HOLD
-    if (
-        job["end"] <= time.time()
-        or raw != get(db, "meeting")
-        or linked(db, c, owner) != "studio-discussion"
-    ):
+    if job["end"] <= time.time() or raw != get(db, "meeting") or linked(db, c, owner) != "studio-discussion":
         return
     if not answer:
         answer = {
@@ -503,9 +509,7 @@ async def meeting_turn(client, role, db, g, owner):
             "INSERT INTO activity VALUES(NULL,unixepoch(),?)",
             ("Meeting • " + role + " • " + answer[:300],),
         )
-        db.execute(
-            "UPDATE config SET v=? WHERE k='v6:meeting'", (json.dumps(job) if job["order"] else "",)
-        )
+        db.execute("UPDATE config SET v=? WHERE k='v6:meeting'", (json.dumps(job) if job["order"] else "",))
     await c.send(embed=card(role, answer))
 
 
@@ -515,12 +519,8 @@ def register(b):
     w.migrate(b.db)
     pipeline.migrate(b.db)
 
-    @b.tree.command(
-        guild=b.guild, description="Owner • Privately preview Yuki's welcome or farewell GIF"
-    )
-    async def greeting_preview(
-        i: discord.Interaction, event: Literal["welcome", "farewell"] = "welcome"
-    ):
+    @b.tree.command(guild=b.guild, description="Founder • Privately preview Yuki's welcome or farewell GIF")
+    async def greeting_preview(i: discord.Interaction, event: Literal["welcome", "farewell"] = "welcome"):
         if not b.authorised(i):
             return await b.denied(i)
         name = event + ".gif"
@@ -534,7 +534,7 @@ def register(b):
 
     @b.tree.command(
         guild=b.guild,
-        description="Owner • Link private departments and activate live boards after /setup_server",
+        description="Founder • Link private departments and activate live boards after /setup_server",
     )
     async def connect_studio(i: discord.Interaction, confirm: bool = False, public_boards: bool = False):
         if not b.is_founder(i):
@@ -545,7 +545,7 @@ def register(b):
                 i,
                 b.card(
                     "Link studio rooms?",
-                    "Grant each verified bot access to its own department and shared HQ/discussion. Private boards update in place. Public progress counts require public_boards=True.\n\n"
+                    "Isla links separately via /setup_v7. Grant each listed bot access to its own department and shared HQ/discussion. Private boards update in place. Public progress counts require public_boards=True.\n\n"
                     + "\n".join(f"{r.title()} • {v or 'offline'}" for r, v in ids.items())
                     + "\n\nVerify these bot IDs. Repeat with confirm=True.",
                 ),
@@ -556,7 +556,9 @@ def register(b):
             or len(set(ids.values())) != 6
             or any(time.time() - float(get(b.db, "beat:" + r) or 0) > 150 for r in DESK)
         ):
-            return await b.reply(i, b.card("Not ready", "Wait for all six workers, then preview again."))
+            return await b.reply(
+                i, b.card("Not ready", "Wait for Yuki, Atlas, Nova, Mira, Echo and Sage, then preview again.")
+            )
         members = {r: await i.guild.fetch_member(int(uid)) for r, uid in ids.items()}
         if not all(m.bot for m in members.values()):
             return await b.denied(i)
@@ -581,9 +583,7 @@ def register(b):
                                 read_message_history=True,
                                 attach_files=True,
                             )
-                            await c.set_permissions(
-                                m, overwrite=perms, reason="Owner linked studio desk"
-                            )
+                            await c.set_permissions(m, overwrite=perms, reason="Owner linked studio desk")
                     put(b.db, "link:" + str(c.id), slug)
                 if slug in BOARDS:
                     put(b.db, "board:" + slug, c.id)

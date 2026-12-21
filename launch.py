@@ -13,6 +13,7 @@ SHARED = {
     "HOME",
     "GUILD_ID",
     "OWNER_ID",
+    "FOUNDER_ROLE_ID",
     "DB_PATH",
     "STUDIO_OPENAI_KEY",
     "STUDIO_CHAT",
@@ -29,7 +30,7 @@ def workers(env):
     token = env["YUKI_TOKEN"].strip()
     yield "bot.py", {**common, **yuki, "YUKI_TOKEN": token}
     seen = {token}
-    for role in ("atlas", "nova", "mira", "echo", "sage"):
+    for role in ("atlas", "nova", "mira", "echo", "sage", "isla"):
         prefix = role.upper() + "_"
         other = env.get(prefix + "TOKEN", "").strip()
         if not other:
@@ -42,7 +43,7 @@ def workers(env):
             continue
         seen.add(other)
         settings = {k: v for k, v in env.items() if k.startswith(prefix)}
-        path = "atlas.py" if role == "atlas" else "crew.py"
+        path = role + ".py" if role in ("atlas", "isla") else "crew.py"
         yield path, {**common, **settings, prefix + "TOKEN": other, "STUDIO_ROLE": role}
 
 

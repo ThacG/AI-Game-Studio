@@ -175,7 +175,7 @@ class BudgetTests(unittest.IsolatedAsyncioTestCase):
         commands = {cmd.name: cmd.callback for cmd in b.tree.get_commands(guild=b.guild)}
         with patch.object(b, "db", self.db):
             await commands["budget"](i, "pause")
-            self.assertIn("Owner only", i.response.send_message.await_args.kwargs["embed"].title)
+            self.assertIn("Founder only", i.response.send_message.await_args.kwargs["embed"].title)
             await commands["ai_model"](i, "nova", "gpt-6-luna")
             self.assertEqual(h.select_model(self.db, "nova"), "gpt-6.3-astra")
             i.user.id = b.owner
