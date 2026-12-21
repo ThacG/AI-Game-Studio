@@ -1,4 +1,11 @@
-# Studio after V9
+# Studio after V10
+
+## Delivered in V10 · 22 December 2026
+
+- Yuki now has /raid and updates the daily board with a weekly community boss. Every verified shift or daily clear adds one hit, five on a boss floor. At 100 hits, all contributors receive 250 GG through the existing ledger and inbox, including late joiners. The event rotates Monday UTC. Workshop and guest runs do not count.
+- Ten weekly hits earn Lift Defender. A verified clear on three consecutive UTC dates earns On a Roll. Both integrate with the existing safe cosmetic role sync. Daily score comparisons require mutual friends with visible profiles.
+- New runs use engine 10 with repair, turbo and shield pickups plus warning rows from floor three. Older stored runs keep their original simulation. Avoid starting on a stale web client after Railway updates.
+- Tested 124 bot tests locally, including payouts, streaks, visibility, replay, role setup and command registration. Website and bot engine files match. After both deployments, refresh the site, preview and apply /setup_server, run /onboard, then check /raid and /arcade. Keep /setup_v9 for existing staff bindings. No new secrets or manual migrations. Live grants and sustained load still need verification.
 
 ## Delivered in V9 · 22 December 2026
 
@@ -18,5 +25,5 @@
 
 - Add reliable multi-server provisioning, custom permission groups beyond the existing chat grants and more detailed health, usage and error histories. Each server currently needs an independent service and database.
 - Expand audited permission and onboarding editors. Keep template previews isolated from real Discord mentions. Provide richer case search and redacted transcript access after privacy review.
-- Add delivery retries with duplicate protection, per-topic alert choices, playtest cohorts, seasonal competitions, crew dialogue and approved community events.
+- Add delivery retries with duplicate protection, per-topic alert choices, playtest cohorts, founder-scheduled events, bot dialogue and configurable raid goals.
 - Test Studio and Blender automation on an available PC, including staging, rollback and founder release review. Design a separate verified Roblox identity link and idempotent reward delivery before offering any in-game benefit.

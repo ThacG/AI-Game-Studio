@@ -152,6 +152,11 @@ export function make(opts) {
   const max = Math.min(1080, (mod === 5 ? 300 : 480) + 60 * p[3]);
   return {
     ...opts,
+    supply:
+      opts.version === 10
+        ? { ...center(seed % 2 ? 78 : 86), type: seed % 3 }
+        : null,
+    rush: 0,
     job,
     target,
     room,
@@ -186,6 +191,14 @@ export function make(opts) {
 }
 export function hazard(s, i) {
   const t = s.t;
+  // Telegraph each sweeping row for 1.5 seconds before impact.
+  if (
+    s.version === 10 &&
+    (s.boss || s.floor >= 3) &&
+    Math.floor(i / 15) === (((s.seed % 9) + Math.floor(t / 60) * 4) % 9) + 1 &&
+    t % 60 >= 34
+  )
+    return t % 60 >= 52 ? 2 : 1;
   if (s.mod === 4 && (i * 17 + Math.floor(t / 32) * 7) % 29 === 0)
     return t % 32 > 23 ? 2 : 1;
   if (!s.traps.includes(i)) return 0;
@@ -247,6 +260,10 @@ export function step(s, key) {
     Math.min(2, p[0]) +
     (t < 60 * p[6] ? 2 : 0) +
     (s.boost ? 6 : 0);
+  if (s.rush > 0) {
+    speed += 2;
+    s.rush--;
+  }
   if (s.room === 5 && a.y > 110) speed = Math.max(2, speed - 1);
   if (s.mod === 1) {
     s.vx = Math.round((s.vx * 3 + dx * speed) / 4);
@@ -259,6 +276,20 @@ export function step(s, key) {
   }
   move(s, a, s.vx, s.vy, false, !!s.boost);
   if (s.room === 3 && tile(a.x, a.y) >= 60 && a.y < 111) move(s, a, 2, 0);
+  if (s.supply && dist(a, s.supply) < 12) {
+    const type = s.supply.type;
+    if (type === 0) s.inv = Math.max(48, s.inv);
+    if (type === 1) {
+      s.rush = 60;
+      s.dash = 0;
+    }
+    if (type === 2) {
+      s.skill = 0;
+      s.hp = Math.min(s.hp + 1, 4 + p[2]);
+    }
+    s.events.push(["SHIELD!", "TURBO!", "REPAIR!"][type]);
+    s.supply = null;
+  }
   function hurt() {
     if (s.inv || power === 6) return;
     s.damage++;

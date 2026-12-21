@@ -1,13 +1,14 @@
-# V9 Discord commands
+# V10 Discord commands
 
 [Phone setup and permissions](README.md) · Brackets indicate optional fields. Run /access to check your role.
 
-## Yuki · 70 
+## Yuki · 71 
 
 | Command | Purpose |
 | --- | --- |
 | `/access [role]` | Check your own bot permissions, assigned roles and room setup |
 | `/arcade` | Collect GG, retry cosmetic roles and open Contract Chaos |
+| `/raid` | View weekly team damage, your contribution and rewards |
 | `/achievements [member]` | Check employee level, badges and progress |
 | `/add member` | Ticket • Add a member |
 | `/ai_model bot model` | Founder • Switch one bot's OpenAI model without resetting its allowance |

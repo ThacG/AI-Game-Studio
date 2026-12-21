@@ -24,7 +24,7 @@ PANELS = {
             (
                 "arcade",
                 "🛗 Contract Chaos",
-                "Roll a shift, grab your targets and return to the lift. Bank or risk another floor. Try /arcade.",
+                "Roll a shift, grab your targets and return to the lift. Bank or risk another floor. Use /arcade to sync rewards or /raid to check this week’s team boss. Enable sound to hear your crew.",
                 "contracts",
             ),
             (
@@ -36,13 +36,13 @@ PANELS = {
             (
                 "achievements",
                 "🎖️ Achievements",
-                "Clear floors to unlock your crew. Contractor progress never changes chat XP.",
+                "Clear floors to unlock your crew. Clear on three consecutive UTC days for On a Roll, or deal 10 weekly hits for Lift Defender. Chat XP stays separate.",
                 "hub",
             ),
             (
                 "daily-contracts",
                 "📅 Daily contract",
-                "Everyone gets the same starting crew, map and upgrades. Resets at midnight UTC.",
+                "Everyone gets the same starting crew, map and upgrades. Race friends in the Hub. Resets at midnight UTC.",
                 "contracts",
             ),
             (
@@ -303,7 +303,7 @@ def studio_guide(g):
         (
             "👋 Welcome to DoubleG Studio",
             "At DoubleG Studio, we make Roblox games with ideas from players like you. We’re building **You Asked For This!**\n\n"
-            "🌐 **[Visit doubleg.cc](https://doubleg.cc)** • [Play Contract Chaos](https://doubleg.cc/contracts) or [meet the crew](https://doubleg.cc/crew).\n[Apply to playtest](https://doubleg.cc/playtest) • [Private inbox](https://doubleg.cc/inbox) • [Service status](https://doubleg.cc/status)\n\n"
+            "🌐 **[Visit doubleg.cc](https://doubleg.cc)** • [Play Contract Chaos](https://doubleg.cc/contracts) or [hear the crew](https://doubleg.cc/crew).\n[Apply to playtest](https://doubleg.cc/playtest) • [Private inbox](https://doubleg.cc/inbox) • [Service status](https://doubleg.cc/status)\n\n"
             "Imagine you ask for a simple job. Catch one chicken. Easy, right? Then your friend adds a dinosaur to the supermarket. Now you have to survive the idea you both picked. That’s where the name comes from.\n\n"
             "👑 **Thac and Mint** run the studio. Seven AI teammates help us plan, make and test the game. The founders decide what goes into an update.",
             0x547DFF,

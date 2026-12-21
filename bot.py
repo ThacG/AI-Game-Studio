@@ -135,7 +135,7 @@ async def yuki(i: discord.Interaction):
     )
     e.add_field(
         name="🎫 Help centre",
-        value="/support · /new · /support_list · /ticket_help\n/arcade · /rank · /leaderboard · /trending · /notifications",
+        value="/support · /new · /support_list · /ticket_help\n/arcade · /raid · /rank · /leaderboard · /trending · /notifications",
         inline=False,
     )
     if authorised(i):

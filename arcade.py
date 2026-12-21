@@ -20,6 +20,8 @@ ROLES = {
     "rare": "🎰 Against All Odds",
     "weekly": "🏆 Employee of the Week",
     "ceo": "👑 CEO of Chaos",
+    "raid": "🐲 Lift Defender",
+    "streak": "🔥 On a Roll",
     "early": "🌟 Day Zero",
     "violet": "Violet Shift",
     "gold": "Golden Shift",
@@ -40,6 +42,7 @@ SHOP = {
 
 def migrate(d):
     d.executescript("""
+ CREATE TABLE IF NOT EXISTS raid10(week INTEGER,uid INTEGER,hits INTEGER,PRIMARY KEY(week,uid));
  CREATE TABLE IF NOT EXISTS players(uid INTEGER UNIQUE,num INTEGER PRIMARY KEY AUTOINCREMENT,tag TEXT UNIQUE,stats TEXT,visible INTEGER DEFAULT 0,dirty INTEGER DEFAULT 1);
  CREATE TABLE IF NOT EXISTS credits(uid INTEGER,ref TEXT,delta INTEGER,at INTEGER,PRIMARY KEY(uid,ref));
  CREATE TABLE IF NOT EXISTS shifts(uid INTEGER PRIMARY KEY,body TEXT);
@@ -152,6 +155,48 @@ def floor(r):
     )
 
 
+def raid(d, u):
+    week = monday(day())
+    total, players = d.execute(
+        "SELECT coalesce(sum(hits),0),count(*) FROM raid10 WHERE week=?", (week,)
+    ).fetchone()
+    mine = one(d, "SELECT hits FROM raid10 WHERE week=? AND uid=?", week, u, default=0)
+    return dict(
+        week=week,
+        goal=100,
+        total=total,
+        mine=mine,
+        players=players,
+        name=["Checkout Rex", "The Lift Kraken", "Captain Cluck"][(week // 7) % 3],
+    )
+
+
+def raid_hit(d, u, s, boss):
+    today = day()
+    if s.get("lastClear") != today:
+        s["streak"] = s.get("streak", 0) + 1 if s.get("lastClear") == today - 1 else 1
+        s["lastClear"] = today
+        if s["streak"] >= 3:
+            stamp(s, "streak")
+    week = monday(today)
+    d.execute(
+        "INSERT INTO raid10 VALUES(?,?,?) ON CONFLICT(week,uid) DO UPDATE SET hits=hits+excluded.hits",
+        (week, u, 5 if boss else 1),
+    )
+    state = raid(d, u)
+    if state["mine"] >= 10:
+        stamp(s, "raid")
+    # Include early contributors as well as people joining after victory.
+    if state["total"] - (5 if boss else 1) >= state["goal"]:
+        if state["mine"] == (5 if boss else 1):
+            pay(d, u, "raid:" + str(week), 250)
+    elif state["total"] >= state["goal"]:
+        d.execute(
+            "INSERT OR IGNORE INTO credits(uid,ref,delta,at) SELECT uid,?,250,unixepoch() FROM raid10 WHERE week=?",
+            ("raid:" + str(week), week),
+        )
+
+
 def run(d, u, s, x):
     a = x["action"]
     now = time.time()
@@ -175,6 +220,7 @@ def run(d, u, s, x):
             else (int(custom) + 1) * 7919 if custom else secrets.randbelow(2147483645) + 1
         )
         r = dict(
+            version=10,
             base=base,
             mode=mode,
             hero=0 if mode == "daily" else hero,
@@ -193,13 +239,16 @@ def run(d, u, s, x):
         )
         if a == "finish":
             v.require(r["phase"] == "play")
-            result = play({k: r[k] for k in ("seed", "code", "hero", "floor", "perks")}, x["keys"])
+            result = play(
+                {k: r[k] for k in ("seed", "code", "hero", "floor", "perks", "version") if k in r}, x["keys"]
+            )
             v.require(
                 result["done"] and now - r["at"] + 0.5 >= result["t"] / 12,
                 "Incomplete or implausibly fast replay.",
             )
             r.update(phase=result["done"], nonce=secrets.token_hex(12), at=now)
             if r["phase"] == "lost":
+                s["clean"] = 0
                 s["losses"] = s.get("losses", 0) + 1
                 if s["losses"] >= 100:
                     stamp(s, "oops")
@@ -211,6 +260,7 @@ def run(d, u, s, x):
                 if r["custom"]:
                     s["proof"] = code
                 else:
+                    raid_hit(d, u, s, boss)
                     pts = 100 + max(0, 480 - result["t"]) + 50 * (result["damage"] == 0) + 200 * boss
                     r["points"] += pts
                     mult = next(
@@ -351,6 +401,18 @@ def hub(d, u):
     s = profile(d, u)
     today = day()
     return dict(
+        raid=raid(d, u),
+        races=dict(
+            d.execute(
+                """SELECT p.tag,coalesce(r.score,0) FROM friends f JOIN players p ON p.uid=f.b
+           LEFT JOIN records r ON r.uid=p.uid AND r.day=? AND r.mode='daily'
+           WHERE f.a=? AND p.visible AND EXISTS(SELECT 1 FROM friends b WHERE b.a=f.b AND b.b=f.a) LIMIT 120""",
+                (today, u),
+            )
+        ),
+        personal=one(
+            d, "SELECT score FROM records WHERE uid=? AND day=? AND mode='daily'", u, today, default=0
+        ),
         me=card(d, u),
         stats=s,
         visible=bool(one(d, "SELECT visible FROM players WHERE uid=?", u)),
@@ -483,8 +545,31 @@ async def sync(d, m):
         )
 
 
+def raid_text(d, u):
+    a = raid(d, u)
+    return (
+        f"**{a['name']}** · {a['total']}/{a['goal']} hits · {a['players']} players\n"
+        "One hit per verified shift or daily clear, five per boss. Everyone who contributes earns 250 GG at 100 hits. Resets Monday UTC."
+    )
+
+
 def register(b):
     d = b.db
+
+    @b.tree.command(
+        guild=b.guild,
+        name="raid",
+        description="Weekly studio boss • Check damage, rewards and your contribution",
+    )
+    async def raid_status(i: discord.Interaction):
+        v.require(v.home(i.guild))
+        v.active(d)
+        a = raid(d, i.user.id)
+        await v.reply(
+            i,
+            "Weekly studio raid",
+            raid_text(d, i.user.id) + f"\nYour hits **{a['mine']}** · [Play]({SITE}/contracts)",
+        )
 
     @b.tree.command(
         guild=b.guild,
@@ -548,6 +633,8 @@ async def upkeep(d, g):
                 if slug == "daily-contracts"
                 else "No verified runs yet."
             )
+            if slug == "daily-contracts":
+                body += "\n\n" + raid_text(d, 0)
             await v.board(
                 d, c, "arc-live", v.card(title, body + f"\n[Play Contract Chaos]({SITE}/contracts)")
             )

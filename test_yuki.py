@@ -76,7 +76,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         self.assertLess(len(e), 6000)
         self.assertFalse(s.channels)
         await b.create_missing(s, items)
-        self.assertEqual(len(s.roles), 31)
+        self.assertEqual(len(s.roles), 33)
         self.assertTrue(all(r.permissions.value == 0 for r in s.roles))
         self.assertEqual(len(s.channels), 84)
         self.assertEqual(len({b.key(c.name) for c in s.channels}), 84)
@@ -166,7 +166,8 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         await v.change(interaction, state="accepted")
         self.assertEqual(interaction.response.edit_message.await_args.kwargs["embed"].description, "A")
         self.assertEqual(b.QueueView("accepted").render()[0].description, "B")
-        self.assertEqual(len([cmd.to_dict(b.tree) for cmd in b.tree.get_commands(guild=b.guild)]), 70)
+        self.assertEqual(len([cmd.to_dict(b.tree) for cmd in b.tree.get_commands(guild=b.guild)]), 71)
+        self.assertIsNotNone(b.tree.get_command("raid", guild=b.guild))
         self.assertIsNotNone(b.tree.get_command("setup_v9", guild=b.guild))
 
     async def test_existing_v2(self):
