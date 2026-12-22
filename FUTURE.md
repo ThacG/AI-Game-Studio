@@ -1,4 +1,11 @@
-# Studio after V10
+# AI Studio after V11
+
+## V11 · 22 December 2026
+
+- Persistent role-specific AI drafts with dependencies, priority, reservations through the existing budget system, founder review, cancellation, stale-write protection and recovery. Proposal transitions reuse Atlas. Worker and patch diagnostics, ticket assignment, log counters, alert controls, XP exclusions and role rebinding.
+- Blind Lab rooms, weekly voting, event schedules, collectible awards, non-stacking XP boosts, poll and playtest counters, inbox filters, data requests, activity review, weekly reconciliation up to 12 missed weeks and bridge version reporting.
+- Tested 136 Python tests including simulated restore, expiry, cancellation, access checks, HTTP bridge, 2–5 seat rooms and payouts. No new secrets. Keep one replica and the mounted database. See [V11 phone guide](V11.md).
+- Open checks include production access grants, large guild throughput, deployment recovery, paid provider diagnostics, event announcement delivery and Studio testing. Multi-file game PR automation, automatic Supabase erasure and automatic Roblox release remain outside the draft workflow.
 
 ## Delivered in V10 · 22 December 2026
 
@@ -17,13 +24,13 @@
 ## Before a large public beta
 
 - Stage a full Discord lifecycle with two founders, a moderator, a support agent and an ordinary member. Check welcome and departure delivery, role hierarchy changes, private ticket access, approval expiry and recovery after downtime.
-- Add safe re-binding of pre-existing cosmetic roles to the founder retry queue. Reconcile missed weekly settlements after long outages and agree whether winner roles should rotate.
-- Monitor the time spent replaying inputs and serving aggregate panels. Move heavy work off the Discord loop before scaling. Add anomaly review for scripted runs, duplicate accounts and coordinated star farming. A valid replay alone cannot prove a human played.
-- Add data retention controls, member export and erasure, restore drills and versioned engine support for runs in progress.
+- Verify re-binding and weekly catch-up with a staging backup. Decide whether winner roles should rotate.
+- Monitor the time spent replaying inputs and serving aggregate panels. Move heavy work off the Discord loop before scaling. Expand anomaly review to duplicate accounts and coordinated star farming. A valid replay alone cannot prove a human played.
+- Expand retention and export coverage. Drill a real volume restore and verify future engine migrations.
 
 ## Later
 
 - Add reliable multi-server provisioning, custom permission groups beyond the existing chat grants and more detailed health, usage and error histories. Each server currently needs an independent service and database.
 - Expand audited permission and onboarding editors. Keep template previews isolated from real Discord mentions. Provide richer case search and redacted transcript access after privacy review.
-- Add delivery retries with duplicate protection, per-topic alert choices, playtest cohorts, founder-scheduled events, bot dialogue and configurable raid goals.
+- Extend delivery retry reporting, playtest cohorts, bot dialogue and raid customisation.
 - Test Studio and Blender automation on an available PC, including staging, rollback and founder release review. Design a separate verified Roblox identity link and idempotent reward delivery before offering any in-game benefit.

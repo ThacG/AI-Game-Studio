@@ -1,4 +1,8 @@
-# DoubleG Studio V9 • You Asked For This!
+# DoubleG AI Studio V11
+
+[Current release and phone setup](V11.md) · [Roadmap](FUTURE.md)
+
+## Earlier setup reference
 
 👑 **Thac and Mint** · Studio founders
 

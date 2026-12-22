@@ -104,6 +104,7 @@ def edit(d, g, m, x):
         return
     cfg = config(d)
     if a == "restore":
+        v.require(x.get("before", cfg) == cfg, "Settings changed. Refresh before restoring.")
         changes = json.loads(v.one(d, "SELECT body FROM snapshots WHERE id=?", int(x["id"]))["body"])
     elif a == "snapshot":
         changes = {}
@@ -193,6 +194,7 @@ async def ticket(d, g, m, x):
     v.require(
         op
         in (
+            "assign",
             "claim",
             "unclaim",
             "pause",
@@ -206,6 +208,9 @@ async def ticket(d, g, m, x):
             "rate",
         )
     )
+    if op == "assign":
+        v.require(v.founder(m))
+        return await service.handle(i, op, member=await g.fetch_member(int(text)))
     if op in ("staff_note", "reply"):
         v.require(2 <= len(text) <= 500)
         v.no_secret(text)

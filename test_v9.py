@@ -114,7 +114,11 @@ class Console(unittest.IsolatedAsyncioTestCase):
                 response = await s.post(url, json=x)
                 return await response.json()
 
-            self.assertEqual(set(await post(action="status9")), {"at", "status"})
+            status=await post(action="status9")
+            self.assertEqual(set(status), {"at", "status","release"})
+            self.assertEqual(status["release"],11)
+            self.assertIn("error",await post(uid="88",action="v11",op="board",guild="123"))
+            self.assertIn("jobs",await post(uid="55",action="v11",op="board",guild="123"))
             self.assertEqual(await post(action="road9"), {"items": []})
             data = dict(action="bot9", guild="123", bot="nova", changes={"chat": "0"}, previous={"chat": "1"})
             self.assertIn("error", await post(uid="88", **data))

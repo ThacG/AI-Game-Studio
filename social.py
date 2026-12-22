@@ -98,6 +98,11 @@ def linked(db, c, owner):
 
 def ready(client, role, db, gid, owner):
     development.migrate(db)
+    import os
+
+    if role == "atlas":
+        put(db, "git11", int(bool(os.getenv("ATLAS_GAME_PAT"))))
+    put(db, "fallback11:" + role, int(os.getenv(role.upper() + "_LOCAL_FALLBACK") == "1"))
     put(db, "user:" + role, client.user.id)
     if not getattr(client, "studio_loop", None) or client.studio_loop.done():
         client.studio_loop = asyncio.create_task(tick(client, role, db, gid, owner))
@@ -229,7 +234,11 @@ async def tick(client, role, db, gid, owner):
                 if v7core.get(db, "pause") == "1":
                     await asyncio.sleep(10)
                     continue
-                await development.work(db, role)
+                import mission11
+
+                if v7core.get(db, "hold11:" + role) != "1":
+                    await development.work(db, role)
+                    await mission11.work(db, role)
                 if g and role == "yuki" and get(db, "boards"):
                     await boards(studio.b, g)
                 if enabled() and g:

@@ -270,6 +270,10 @@ class Alerts(discord.ui.View):
                 ),
             )
         joined = role not in i.user.roles
+        if joined and v7core.get(b.db, "disabled11:" + name) == "1":
+            return await b.reply(
+                i, b.card("Alerts paused", "New opt-ins are paused by the founders.", b.GOLD)
+            )
         try:
             if joined:
                 await i.user.add_roles(role, reason="Opt in to alerts")
@@ -303,7 +307,7 @@ def studio_guide(g):
         (
             "👋 Welcome to DoubleG Studio",
             "At DoubleG Studio, we make Roblox games with ideas from players like you. We’re building **You Asked For This!**\n\n"
-            "🌐 **[Visit doubleg.cc](https://doubleg.cc)** • [Play Contract Chaos](https://doubleg.cc/contracts) or [hear the crew](https://doubleg.cc/crew).\n[Apply to playtest](https://doubleg.cc/playtest) • [Private inbox](https://doubleg.cc/inbox) • [Service status](https://doubleg.cc/status)\n\n"
+            "🌐 **[Visit doubleg.cc](https://doubleg.cc)** • [Contract Lab](https://doubleg.cc/lab) • [Play Contract Chaos](https://doubleg.cc/contracts) or [hear the crew](https://doubleg.cc/crew).\n[Apply to playtest](https://doubleg.cc/playtest) • [Private inbox](https://doubleg.cc/inbox) • [Service status](https://doubleg.cc/status)\n\n"
             "Imagine you ask for a simple job. Catch one chicken. Easy, right? Then your friend adds a dinosaur to the supermarket. Now you have to survive the idea you both picked. That’s where the name comes from.\n\n"
             "👑 **Thac and Mint** run the studio. Seven AI teammates help us plan, make and test the game. The founders decide what goes into an update.",
             0x547DFF,

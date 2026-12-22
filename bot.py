@@ -74,7 +74,7 @@ class Client(discord.Client):
     async def on_ready(self):
         v7core.spawn(self, service.upkeep)
         social.ready(self, "yuki", db, guild.id, owner)
-        print("StudioRelay online • Yuki 9.0", flush=True)
+        print("StudioRelay online • Yuki 11.0", flush=True)
 
 
 intents = discord.Intents.none()
@@ -129,7 +129,7 @@ async def yuki(i: discord.Interaction):
         inline=False,
     )
     e.add_field(
-        name="❄️ Yuki 9.0",
+        name="❄️ Yuki 11.0",
         value="`/ask` Private AI chat · `/forget` Clear memory\n`/my_tickets` Your votes and requests · `/alerts` Notification roles\n`!yuki help` Public tips · **roles** Alert buttons",
         inline=False,
     )

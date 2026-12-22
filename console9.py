@@ -1,5 +1,7 @@
 """Guild-local controls, independent of bot credentials. No ACLs in snapshots."""
 
+import lab11
+
 import json, re
 import discord
 import v7core as v
@@ -91,7 +93,7 @@ def panel(d, g, m):
             "SELECT id,note,at,seen,dm FROM inbox9 WHERE uid=? ORDER BY id DESC LIMIT 50", (u,)
         ).fetchall(),
         notify=bool(arcade.one(d, "SELECT dm FROM prefs9 WHERE uid=?", u)),
-        applying=v.get(d, "applications", "0") == "1",
+        applying=(v.get(d, "applications", "0") == "1" or lab11.playtest(d)),
         application=arcade.one(d, "SELECT state FROM testers9 WHERE uid=?", u),
     )
     if root:
@@ -234,7 +236,7 @@ def action(d, g, m, x):
             d.execute("INSERT OR REPLACE INTO prefs9 VALUES(?,?)", (u, x["value"]))
         elif a == "apply9":
             v.active(d)
-            v.require(v.get(d, "applications") == "1", "Applications are closed.")
+            v.require((v.get(d, "applications") == "1" or lab11.playtest(d)), "Applications are closed.")
             device = x["device"]
             note = x["note"].strip()
             v.require(
@@ -248,6 +250,7 @@ def action(d, g, m, x):
                 ).rowcount,
                 "You already applied.",
             )
+            lab11.hit(d, u, "playtest")
         elif a == "bot9":
             v.active(d)
             detail = save(d, g, m, x)

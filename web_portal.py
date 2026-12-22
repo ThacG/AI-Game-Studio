@@ -241,6 +241,7 @@ async def start(b):
                         "status": {
                             k: (v.now() - t < 150 if t else None) for k, t in console9.status(d).items()
                         },
+                        "release":11,
                         "at": v.now(),
                     }
                 )
@@ -260,6 +261,10 @@ async def start(b):
             a = x.get("action", "view")
             if a != "view":
                 v.require(x.get("guild") == str(g.id), "Refresh your selected server.")
+            if a == "v11":
+                import mission11
+
+                return web.json_response(mission11.run(d, member, x), headers={"Cache-Control": "no-store"})
             if a in ("bot9", "delegate9", "notify9", "read9", "apply9", "review9", "applications9", "retry9"):
                 console9.action(d, g, member, x)
             elif a == "view" and x.get("clockIn") is True and v.get(d, "pause") != "1":

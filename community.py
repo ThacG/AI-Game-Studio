@@ -32,6 +32,10 @@ def activity(d, user, raw, stamp):
         return False
     lo, hi = int(v.get(d, "minxp", 5)), int(v.get(d, "maxxp", 10))
     points = lo + min(20, len(letters)) * (hi - lo) // 20
+    if d.execute(
+        "SELECT 1 FROM events11 WHERE kind='xp' AND closed=0 AND start<=? AND end>?", (stamp, stamp)
+    ).fetchone():
+        points *= 2
     digest = hashlib.sha256(letters.encode()).hexdigest()[:24]
     with d:
         d.execute("BEGIN IMMEDIATE")
@@ -172,6 +176,10 @@ def vote(d, msg, user, up):
         else:
             d.execute("DELETE FROM votes WHERE ticket=? AND voter=?", (n, str(user)))
             changed = d.execute("INSERT OR IGNORE INTO against VALUES(?,?)", (n, user)).rowcount
+        if changed:
+            import lab11
+
+            lab11.hit(d, user, "poll", n)
         return (
             changed,
             d.execute("SELECT count(*) FROM votes WHERE ticket=?", row).fetchone()[0],
@@ -216,9 +224,24 @@ async def chat(b, m):
         or v.get(d, "xp", "1") != "1"
     ):
         return
+    if str(m.channel.id) in v.get(d, "exclude11").split(","):
+        return
     gained = activity(d, m.author.id, m.content, v.now())
     if gained:
         total = score(d, m.author.id)
+        import lab11
+
+        with d:
+            lab11.hit(d, m.author.id, "chat")
+            lab11.hit(d, m.author.id, "xp")
+            if (
+                v.level_for(total) > v.level_for(total - gained)
+                and v.level_for(total) % int(v.get(d, "milestone11", 10)) == 0
+            ):
+                d.execute(
+                    "INSERT INTO inbox9(uid,note,at) VALUES(?,?,unixepoch())",
+                    (m.author.id, "Level milestone • " + str(v.level_for(total))),
+                )
         if total == gained or rank(total)[1] != rank(total - gained)[1]:
             try:
                 await roles(d, m.author)

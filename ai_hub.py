@@ -280,6 +280,10 @@ async def respond(db, prefix, messages, style="auto", *, patch=False):
     role = prefix.rstrip("_").lower() or "yuki"
     import v7core
 
+    if v7core.get(db, "hold11:" + role) == "1":
+        return
+    import v7core
+
     if v7core.get(db, "pause") == "1" or role not in TEAM or not configured(prefix) or mode() != "openai":
         return
     async with LOCK:

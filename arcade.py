@@ -58,6 +58,9 @@ def migrate(d):
     import console9
 
     console9.migrate(d)
+    import mission11
+
+    mission11.migrate(d)
 
 
 def one(d, q, *args, default=None):
@@ -204,6 +207,7 @@ def run(d, u, s, x):
     week = monday(today)
     r = json.loads(one(d, "SELECT body FROM shifts WHERE uid=?", u, default="{}"))
     if a == "launch":
+        v.require(x.get("version", 10) == 10, "Refresh to use the current game engine.")
         v.require(now - r.get("at", 0) > 1, "Wait a moment.")
         mode = x["mode"]
         v.require(mode in ("daily", "shift", "workshop"))
@@ -238,6 +242,7 @@ def run(d, u, s, x):
             "Run expired or already submitted. Refresh.",
         )
         if a == "finish":
+            v.require(r.get("version", 10) == x.get("version", 10), "Engine changed. Reload the saved run.")
             v.require(r["phase"] == "play")
             result = play(
                 {k: r[k] for k in ("seed", "code", "hero", "floor", "perks", "version") if k in r}, x["keys"]
@@ -261,6 +266,9 @@ def run(d, u, s, x):
                     s["proof"] = code
                 else:
                     raid_hit(d, u, s, boss)
+                    import lab11
+
+                    lab11.hit(d, u, "clear")
                     pts = 100 + max(0, 480 - result["t"]) + 50 * (result["damage"] == 0) + 200 * boss
                     r["points"] += pts
                     mult = next(
@@ -380,7 +388,13 @@ def board(d, start, mode=None, end=None):
 
 
 def settle(d):
-    w = monday(day())
+    end = monday(day())
+    for w in range(end - 7 * 12, end + 1, 7):
+        if w == end or one(d, "SELECT 1 FROM records WHERE day BETWEEN ? AND ?", w - 7, w - 1):
+            settle_week(d, w)
+
+
+def settle_week(d, w):
     if one(d, "SELECT 1 FROM v7 WHERE k=?", "winner:" + str(w)):
         return
     u = one(
@@ -498,6 +512,9 @@ def interact(d, u, x):
                 other and other != u and one(d, "SELECT visible FROM players WHERE uid=?", u),
                 "Both profiles must be shared.",
             )
+            import lab11
+
+            v.require(not lab11.blocked(d, u, other), "Friend connection unavailable.")
             if a == "remove":
                 d.execute("DELETE FROM friends WHERE (a=? AND b=?) OR (a=? AND b=?)", (u, other, other, u))
             elif a == "friend":
@@ -597,6 +614,15 @@ async def upkeep(d, g):
         return
     import console9
 
+    import lab11
+
+    with d:
+        d.execute("DELETE FROM lifts11 WHERE expiry<=unixepoch()")
+        d.execute("DELETE FROM seats11 WHERE code NOT IN (SELECT code FROM lifts11)")
+        d.execute("DELETE FROM flags11 WHERE day<?", (day() - 90,))
+        d.execute("DELETE FROM gallery11 WHERE week<?", (day() - 90,))
+        d.execute("DELETE FROM votes11 WHERE week<?", (day() - 90,))
+    await lab11.announce(d, g)
     await console9.deliver(d, g)
     with d:
         settle(d)

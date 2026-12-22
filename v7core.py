@@ -218,6 +218,10 @@ def room(d, g, k):
 
 
 async def log(d, g, k, title, body):
+    route = get(d, "log11")
+    if (route in ("mod", "both") and k in MOD) or (route in ("support", "both") and k in SUPPORT):
+        with d:
+            d.execute("INSERT INTO incidents VALUES(NULL,?,0,0,unixepoch())", ("log:" + k,))
     c = room(d, g, k)
     if c:
         try:
